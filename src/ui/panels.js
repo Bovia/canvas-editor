@@ -1,5 +1,6 @@
 import { toastWarning } from './toast.js';
 import { showConfirm } from './confirm.js';
+import { initAiPanel } from './ai-panel.js';
 import { TEMPLATES, CANVAS_PRESETS } from '../templates/index.js';
 import { FONT_WHITELIST, FONT_WEIGHTS, normalizeFontFamily } from '../constants/fonts.js';
 
@@ -18,6 +19,7 @@ export function initPanels(documentManager, history, callbacks) {
   renderTemplateGrid(documentManager, history);
   initTextPanel(canvasManager);
   initUploadPanel(canvasManager);
+  initAiPanel(canvasManager);
   initLayerPanel(canvasManager);
   initFloatToolbar(canvasManager);
   initZoom(canvasManager);

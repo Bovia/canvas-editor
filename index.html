@@ -86,6 +86,10 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
         <span>上传</span>
       </button>
+      <button type="button" class="nav-item" data-panel="ai" title="AI 生图">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7-6.3-4.6L5.7 21l2.3-7-6-4.6h7.6L12 2z"/></svg>
+        <span>AI</span>
+      </button>
       <button type="button" class="nav-item" data-panel="layers" title="图层">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
         <span>图层</span>
@@ -139,6 +143,31 @@
         <p id="upload-bg-hint" class="panel-hint">上传图片后，可将其设为背景</p>
         <button type="button" class="panel-action-btn" id="set-bg-color">设置背景色</button>
         <input type="color" id="bg-color-picker" value="#f5f5f7" class="prop-color" />
+      </div>
+      <div id="panel-ai" class="panel-content">
+        <h3 class="panel-title">AI 生图</h3>
+        <p id="ai-status" class="ai-status">检查 AI 服务…</p>
+        <label class="prop-label" for="ai-prompt">描述你想要的图片</label>
+        <textarea id="ai-prompt" class="ai-prompt" rows="4" placeholder="例如：日落下的雪山，暖色调，适合海报背景"></textarea>
+        <label class="prop-label" for="ai-style">风格</label>
+        <select id="ai-style" class="prop-select">
+          <option value="vivid">鲜明插画</option>
+          <option value="natural">自然写实</option>
+        </select>
+        <label class="prop-label" for="ai-count">生成数量</label>
+        <select id="ai-count" class="prop-select">
+          <option value="1">1 张</option>
+          <option value="2">2 张</option>
+          <option value="4">4 张</option>
+        </select>
+        <label class="prop-label" for="ai-insert-mode">插入方式</label>
+        <select id="ai-insert-mode" class="prop-select">
+          <option value="background">设为背景</option>
+          <option value="element">作为图片元素</option>
+        </select>
+        <button type="button" id="ai-generate" class="panel-action-btn ai-generate-btn" disabled>生成图片</button>
+        <p id="ai-usage" class="panel-hint"></p>
+        <div id="ai-preview-grid" class="ai-preview-grid"></div>
       </div>
       <div id="panel-layers" class="panel-content">
         <h3 class="panel-title">图层</h3>

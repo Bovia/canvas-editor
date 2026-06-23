@@ -177,6 +177,7 @@ Document
 | M9 | Phase 3 排版体验（对齐线、文字增强、组合） | ✅ |
 | M10 | Phase 4 多页与模板 JSON 化 | ✅ |
 | M11 | Phase 5 产品化（欢迎页、最近项目、Toast、移动端） | ✅ |
+| M12 | Phase 6 AI 生图（DALL·E 代理、AI Tab） | ✅ |
 
 **后续规划：** 见 [ROADMAP.md](./ROADMAP.md)（Phase 0–6，含 AI 生图）
 

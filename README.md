@@ -16,6 +16,15 @@
 - **导出**：当前页 PNG（2x）、导出全部页、保存 / 打开 JSON 项目
 - **自动保存**：编辑后 debounce 写入本地草稿，刷新可恢复
 - **撤销 / 重做**
+- **AI 生图**：左侧 AI Tab，描述生成背景/素材（需 Vercel 配置 `OPENAI_API_KEY`）
+
+## AI 生图配置
+
+1. 在 [Vercel 项目设置](https://vercel.com) → Environment Variables 添加 `OPENAI_API_KEY`
+2. 重新部署后，编辑器左侧「AI」Tab 即可使用
+3. 本地开发：复制 `.env.example` 为 `.env.local`，设置 `OPENAI_API_KEY` 或 `AI_DEV_MOCK=1` 启用 mock
+
+每日生成上限 10 次（浏览器 localStorage 计数）。
 
 ## 截图
 

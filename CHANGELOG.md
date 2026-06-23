@@ -2,6 +2,17 @@
 
 本文件记录 Canvas 图文编辑器的版本变更。规范见 [ROADMAP.md](./ROADMAP.md)。
 
+## [1.1.0] - 2026-06-23
+
+### Phase 6 — AI 生图
+
+- **AI Tab**：输入描述 → 选风格/数量/插入方式 → 生成预览 → 点击插入画布或设为背景
+- **Serverless 代理**：`api/generate-image.js` 调用 OpenAI DALL·E 3，API Key 仅存 Vercel 环境变量
+- **用量限制**：客户端每日 10 次（localStorage）
+- **本地开发**：`AI_DEV_MOCK=1` 可启用 mock 渐变图；或配置 `OPENAI_API_KEY`
+
+---
+
 ## [1.0.0] - 2026-06-23
 
 ### Phase 5 — 产品化（对外 Beta）
@@ -92,4 +103,4 @@
 
 按计划见 [ROADMAP.md](./ROADMAP.md)：
 
-- Phase 6：AI 生图（项目尾声）
+- Phase 6 后续：AI 文案建议、抠图等（P1+）

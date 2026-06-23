@@ -373,17 +373,28 @@ export class CanvasManager {
 
   async addImageFromFile(file) {
     const url = await readFileAsDataURL(file);
+    await this.addImageFromUrl(url, {
+      layerName: file.name.replace(/\.[^.]+$/, '') || '图片',
+    });
+  }
+
+  async addImageFromUrl(url, opts = {}) {
     this.#lastUploadSrc = url;
     const obj = await createImageObject(url, {
       left: this.#width / 2 - 150,
       top: this.#height / 2 - 150,
       maxWidth: Math.min(500, this.#width * 0.6),
-      layerName: file.name.replace(/\.[^.]+$/, '') || '图片',
+      layerName: opts.layerName || 'AI 图片',
       id: nextId(),
     });
     this.#canvas.add(obj);
     this.#canvas.setActiveObject(obj);
     this.#canvas.requestRenderAll();
+  }
+
+  async setBackgroundFromUrl(url) {
+    await this.setBackgroundImage(url);
+    return true;
   }
 
   async setBackgroundFromLastUpload() {
