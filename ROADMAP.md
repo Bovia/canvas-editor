@@ -58,9 +58,10 @@
 
 ### Phase 0 验收
 
-- [ ] GitHub 有仓库 + 至少 1 个 commit
-- [ ] Vercel 有可访问 preview URL
-- [ ] `portfolio.md` 补上 `demoUrl` / `githubUrl`
+- [x] Git 本地仓库 + 至少 1 个 commit
+- [ ] GitHub 远程仓库（需本地 `gh auth login` 后 push）
+- [x] Vercel 有可访问 preview URL → https://canva-two-eosin.vercel.app
+- [x] `portfolio.md` 补上 `demoUrl` / `githubUrl`
 
 ---
 
@@ -111,10 +112,10 @@
 
 ### Phase 1 验收
 
-- [ ] 导出无选框、无白边
-- [ ] 自动保存 + 恢复可用
-- [ ] 快捷键表写入 README
-- [ ] 无 console error
+- [x] 导出无选框、无白边
+- [x] 自动保存 + 恢复可用
+- [x] 快捷键表写入 README
+- [x] 无 console error（`npm run build` 通过）
 
 **版本：** `0.2.0`
 

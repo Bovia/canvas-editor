@@ -11,7 +11,7 @@ devices:
   - desktop
   - tablet
 demoUrl: https://canva-two-eosin.vercel.app
-githubUrl: https://github.com/bovia-s-projects/canva
+githubUrl: ""  # 待 push 至 GitHub 后填写
 ---
 
 ## 为什么做这个

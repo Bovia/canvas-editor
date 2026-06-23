@@ -8,6 +8,7 @@
 
 - 首次 Git commit，分支策略 `main` + `feat/*`
 - 新增 `vercel.json`，支持 Vercel 静态部署（`npm run build` → `dist/`）
+- 生产环境：https://canva-two-eosin.vercel.app
 - 文档齐全：`ROADMAP.md`、`CHANGELOG.md`、`PRD.md`
 - `portfolio.md` 补充 `demoUrl` / `githubUrl`
 
