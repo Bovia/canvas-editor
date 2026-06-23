@@ -1,0 +1,47 @@
+{
+  "id": "sunset-photo",
+  "name": "落日余晖",
+  "width": 1080,
+  "height": 1920,
+  "preview": "url('/templates/sunset-bg.svg') center/cover no-repeat",
+  "pages": [
+    {
+      "id": "b7475240-dc3c-4f37-8328-389e82da8f18",
+      "title": "第 1 页",
+      "background": {
+        "type": "image",
+        "imageSrc": "/templates/sunset-bg.svg",
+        "offsetX": 0,
+        "offsetY": 0,
+        "scale": 1,
+        "fit": "cover"
+      },
+      "elements": [
+        {
+          "type": "text",
+          "text": "落日余晖",
+          "left": 540,
+          "top": 280,
+          "fontSize": 64,
+          "fontWeight": 700,
+          "fill": "#ffffff",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center"
+        },
+        {
+          "type": "text",
+          "text": "记录每一个温暖瞬间",
+          "left": 540,
+          "top": 380,
+          "fontSize": 26,
+          "fontWeight": 400,
+          "fill": "rgba(255,255,255,0.92)",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center"
+        }
+      ]
+    }
+  ]
+}

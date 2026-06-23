@@ -1,0 +1,43 @@
+{
+  "id": "warm-peach",
+  "name": "暖桃粉",
+  "width": 1080,
+  "height": 1080,
+  "preview": "linear-gradient(135deg,#fda4af,#fb7185)",
+  "pages": [
+    {
+      "id": "f30d349a-7ceb-4c41-886a-a2af6b199af1",
+      "title": "第 1 页",
+      "background": {
+        "type": "color",
+        "color": "#fda4af"
+      },
+      "elements": [
+        {
+          "type": "text",
+          "text": "Hello",
+          "left": 540,
+          "top": 400,
+          "fontSize": 80,
+          "fontWeight": 800,
+          "fill": "#ffffff",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center"
+        },
+        {
+          "type": "text",
+          "text": "点击编辑你的文案",
+          "left": 540,
+          "top": 520,
+          "fontSize": 22,
+          "fontWeight": 400,
+          "fill": "rgba(255,255,255,0.9)",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center"
+        }
+      ]
+    }
+  ]
+}

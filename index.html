@@ -36,6 +36,7 @@
       <button type="button" id="btn-load-json" class="btn-secondary">打开项目</button>
       <input type="file" id="load-json-input" accept=".json" hidden />
       <button type="button" id="btn-export" class="btn-primary">导出 PNG</button>
+      <button type="button" id="btn-export-all" class="btn-secondary" title="导出全部页面">导出全部</button>
     </div>
   </header>
 
@@ -116,9 +117,19 @@
 
     <!-- 画布区 -->
     <main class="canvas-area" id="canvas-area">
-      <div class="canvas-wrapper" id="canvas-wrapper">
-        <div class="canvas-shadow">
-          <canvas id="fabric-canvas"></canvas>
+      <div class="canvas-scroll" id="canvas-scroll">
+        <div class="canvas-wrapper" id="canvas-wrapper">
+          <div class="canvas-shadow">
+            <canvas id="fabric-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="page-strip" id="page-strip">
+        <div class="page-strip-scroll" id="page-strip-list"></div>
+        <div class="page-strip-actions">
+          <button type="button" id="page-add" class="page-action-btn" title="新增页面">+</button>
+          <button type="button" id="page-duplicate" class="page-action-btn" title="复制当前页">复制</button>
+          <button type="button" id="page-delete" class="page-action-btn" title="删除当前页">删除</button>
         </div>
       </div>
     </main>
@@ -146,6 +157,7 @@
 
   <!-- 底栏 -->
   <footer class="bottombar">
+    <span id="page-info" class="page-info">第 1 页 / 共 1 页</span>
     <span id="canvas-info" class="canvas-info">1080 × 1920</span>
     <div class="zoom-control">
       <button type="button" id="zoom-out" class="icon-btn-sm">−</button>

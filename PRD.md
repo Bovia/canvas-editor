@@ -175,6 +175,7 @@ Document
 | M7 | Phase 1 稳定性（导出、草稿、快捷键） | ✅ |
 | M8 | Phase 2 背景系统（图片背景、拖拽缩放） | ✅ |
 | M9 | Phase 3 排版体验（对齐线、文字增强、组合） | ✅ |
+| M10 | Phase 4 多页与模板 JSON 化 | ✅ |
 
 **后续规划：** 见 [ROADMAP.md](./ROADMAP.md)（Phase 0–6，含 AI 生图）
 

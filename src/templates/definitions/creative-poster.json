@@ -1,0 +1,52 @@
+{
+  "id": "creative-poster",
+  "name": "创意海报",
+  "width": 1080,
+  "height": 1920,
+  "preview": "linear-gradient(135deg,#ff6b9d,#c44569)",
+  "pages": [
+    {
+      "id": "022b4e7c-2d1d-4861-a9aa-aa525822159b",
+      "title": "第 1 页",
+      "background": {
+        "type": "color",
+        "color": "#ff6b9d"
+      },
+      "elements": [
+        {
+          "type": "text",
+          "text": "YOU ARE",
+          "left": 80,
+          "top": 200,
+          "fontSize": 72,
+          "fontWeight": 800,
+          "fill": "#ffffff",
+          "fontFamily": "PingFang SC, sans-serif"
+        },
+        {
+          "type": "text",
+          "text": "CREATIVE",
+          "left": 80,
+          "top": 1600,
+          "fontSize": 64,
+          "fontWeight": 700,
+          "fill": "#ffffff",
+          "fontFamily": "PingFang SC, sans-serif"
+        },
+        {
+          "type": "text",
+          "text": "双击编辑文字",
+          "left": 540,
+          "top": 960,
+          "fontSize": 28,
+          "fontWeight": 400,
+          "fill": "rgba(255,255,255,0.85)",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "originY": "center",
+          "textAlign": "center"
+        }
+      ]
+    }
+  ]
+}

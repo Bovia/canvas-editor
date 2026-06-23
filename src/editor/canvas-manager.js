@@ -296,18 +296,35 @@ export class CanvasManager {
   }
 
   async loadTemplate(template) {
+    await this.loadFromPageDefinition(
+      {
+        background: template.background,
+        elements: template.elements || [],
+        canvas: template.canvas ?? null,
+      },
+      template.width,
+      template.height,
+    );
+  }
+
+  async loadFromPageDefinition(page, width, height) {
     this.pauseHistory();
     this.#canvas.clear();
-    this.#width = template.width;
-    this.#height = template.height;
-    this.#canvas.setDimensions({ width: template.width, height: template.height });
+    this.#width = width;
+    this.#height = height;
+    this.#canvas.setDimensions({ width, height });
 
-    await this.applyBackgroundState(template.background);
-
-    for (const el of template.elements || []) {
-      if (el.type === 'text') {
-        const obj = createTextObject({ ...el, id: nextId() });
-        this.#canvas.add(obj);
+    if (page.canvas) {
+      await this.#canvas.loadFromJSON(page.canvas);
+      this.#refreshBackgroundObject();
+      this.#sendBackgroundToBack();
+    } else {
+      await this.applyBackgroundState(page.background || { type: 'color', color: '#f5f5f7' });
+      for (const el of page.elements || []) {
+        if (el.type === 'text') {
+          const obj = createTextObject({ ...el, id: nextId() });
+          this.#canvas.add(obj);
+        }
       }
     }
 

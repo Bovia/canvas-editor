@@ -3,21 +3,24 @@ import { TEMPLATES, CANVAS_PRESETS } from '../templates/index.js';
 import { FONT_WHITELIST, FONT_WEIGHTS, normalizeFontFamily } from '../constants/fonts.js';
 
 function templatePreviewStyle(t) {
+  if (!t.preview) return 'background:#f5f5f7';
   if (t.preview.startsWith('url(')) {
     return `background:${t.preview}`;
   }
   return `background:${t.preview}`;
 }
 
-export function initPanels(canvasManager, history, callbacks) {
+export function initPanels(documentManager, history, callbacks) {
+  const canvasManager = documentManager.canvasManager;
+
   initNavTabs();
-  renderTemplateGrid(canvasManager, history);
+  renderTemplateGrid(documentManager, history);
   initTextPanel(canvasManager);
   initUploadPanel(canvasManager);
   initLayerPanel(canvasManager);
-  initFloatToolbar(canvasManager, history);
+  initFloatToolbar(canvasManager);
   initZoom(canvasManager);
-  initCanvasSize(canvasManager, history);
+  initCanvasSize(documentManager, history);
 
   canvasManager.on('selection', obj => {
     updateTextPropsPanel(canvasManager);
@@ -64,12 +67,13 @@ function initNavTabs() {
   });
 }
 
-function renderTemplateGrid(canvasManager, history) {
+function renderTemplateGrid(documentManager, history) {
+  const canvasManager = documentManager.canvasManager;
   const grid = document.getElementById('template-grid');
   grid.innerHTML = TEMPLATES.map(t => `
     <button type="button" class="template-card" data-id="${t.id}">
       <div class="template-card-preview" style="${templatePreviewStyle(t)}">${t.name}</div>
-      <div class="template-card-name">${t.width}×${t.height}</div>
+      <div class="template-card-name">${t.width}×${t.height}${t.pages?.length > 1 ? ` · ${t.pages.length}页` : ''}</div>
     </button>
   `).join('');
 
@@ -77,10 +81,10 @@ function renderTemplateGrid(canvasManager, history) {
     card.addEventListener('click', async () => {
       const tpl = TEMPLATES.find(t => t.id === card.dataset.id);
       if (!tpl) return;
-      if (canvasManager.getObjects().length > 0) {
-        if (!confirm('应用模板将替换当前画布内容，是否继续？')) return;
+      if (canvasManager.getObjects().length > 0 || documentManager.getPageCount() > 1) {
+        if (!confirm('应用模板将替换全部页面内容，是否继续？')) return;
       }
-      await canvasManager.loadTemplate(tpl);
+      await documentManager.loadTemplate(tpl);
       syncCanvasSizeSelect(tpl.width, tpl.height);
       history.init(canvasManager.fabric, () => updateHistoryButtons(history));
       updateCanvasInfo(tpl.width, tpl.height);
@@ -429,7 +433,7 @@ function initZoom(canvasManager) {
 }
 
 function fitZoom(canvasManager) {
-  const area = document.getElementById('canvas-area');
+  const area = document.getElementById('canvas-scroll');
   const wrapper = document.getElementById('canvas-wrapper');
   const { width, height } = canvasManager.getMeta();
   const pad = 80;
@@ -443,12 +447,13 @@ function fitZoom(canvasManager) {
   document.getElementById('zoom-label').textContent = `${pct}%`;
 }
 
-function initCanvasSize(canvasManager, history) {
+function initCanvasSize(documentManager, history) {
+  const canvasManager = documentManager.canvasManager;
   const select = document.getElementById('canvas-size');
-  select.addEventListener('change', () => {
+  select.addEventListener('change', async () => {
     const preset = CANVAS_PRESETS[select.value];
     if (!preset) return;
-    canvasManager.resize(preset.width, preset.height);
+    await documentManager.resizeDocument(preset.width, preset.height);
     updateCanvasInfo(preset.width, preset.height);
     history.push();
   });

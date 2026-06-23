@@ -1,0 +1,44 @@
+{
+  "id": "forest-green",
+  "name": "森林绿",
+  "width": 1080,
+  "height": 1920,
+  "preview": "linear-gradient(180deg,#166534,#22c55e)",
+  "pages": [
+    {
+      "id": "6c839867-9a66-486e-8fb3-22617d15936b",
+      "title": "第 1 页",
+      "background": {
+        "type": "color",
+        "color": "#166534"
+      },
+      "elements": [
+        {
+          "type": "text",
+          "text": "自然之美",
+          "left": 540,
+          "top": 300,
+          "fontSize": 48,
+          "fontWeight": 700,
+          "fill": "#ffffff",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center"
+        },
+        {
+          "type": "text",
+          "text": "在这里写下你的故事\n支持多行文字",
+          "left": 540,
+          "top": 900,
+          "fontSize": 26,
+          "fontWeight": 400,
+          "fill": "rgba(255,255,255,0.92)",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center",
+          "lineHeight": 1.6
+        }
+      ]
+    }
+  ]
+}

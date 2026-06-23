@@ -2,6 +2,17 @@
 
 本文件记录 Canvas 图文编辑器的版本变更。规范见 [ROADMAP.md](./ROADMAP.md)。
 
+## [0.5.0] - 2026-06-23
+
+### Phase 4 — 多页与模板体系
+
+- **文档模型**：`pages[]` + `activePageIndex`；旧版单页 JSON 自动迁移
+- **多页 UI**：画布下方缩略图条；新增/复制/删除/排序；底栏「第 N 页 / 共 M 页」
+- **模板 JSON 化**：`src/templates/definitions/*.json`（含双页模板「双页宣传」）
+- **导出**：默认当前页 PNG；「导出全部」逐页下载
+
+---
+
 ## [0.4.0] - 2026-06-23
 
 ### Phase 3 — 排版体验
@@ -68,6 +79,5 @@
 
 按计划见 [ROADMAP.md](./ROADMAP.md)：
 
-- Phase 4：多页与模板 JSON 化
 - Phase 5：1.0 Beta 产品化
 - Phase 6：AI 生图（项目尾声）

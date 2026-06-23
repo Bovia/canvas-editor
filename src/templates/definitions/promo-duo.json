@@ -1,0 +1,78 @@
+{
+  "id": "promo-duo",
+  "name": "双页宣传",
+  "width": 1080,
+  "height": 1920,
+  "preview": "linear-gradient(135deg,#5856d6,#007aff)",
+  "pages": [
+    {
+      "id": "promo-duo-p1",
+      "title": "封面",
+      "background": {
+        "type": "color",
+        "color": "#5856d6"
+      },
+      "elements": [
+        {
+          "type": "text",
+          "text": "封面标题",
+          "left": 540,
+          "top": 400,
+          "fontSize": 64,
+          "fontWeight": 700,
+          "fill": "#ffffff",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center"
+        },
+        {
+          "type": "text",
+          "text": "第一页内容",
+          "left": 540,
+          "top": 520,
+          "fontSize": 28,
+          "fontWeight": 400,
+          "fill": "rgba(255,255,255,0.9)",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center"
+        }
+      ]
+    },
+    {
+      "id": "promo-duo-p2",
+      "title": "详情",
+      "background": {
+        "type": "color",
+        "color": "#007aff"
+      },
+      "elements": [
+        {
+          "type": "text",
+          "text": "详情页",
+          "left": 540,
+          "top": 360,
+          "fontSize": 56,
+          "fontWeight": 700,
+          "fill": "#ffffff",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center"
+        },
+        {
+          "type": "text",
+          "text": "第二页：补充说明\n双击编辑文字",
+          "left": 540,
+          "top": 500,
+          "fontSize": 26,
+          "fontWeight": 400,
+          "fill": "rgba(255,255,255,0.92)",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center",
+          "lineHeight": 1.5
+        }
+      ]
+    }
+  ]
+}

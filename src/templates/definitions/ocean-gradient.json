@@ -1,0 +1,44 @@
+{
+  "id": "ocean-gradient",
+  "name": "海洋渐变",
+  "width": 1080,
+  "height": 1920,
+  "preview": "linear-gradient(180deg,#007aff,#5856d6)",
+  "pages": [
+    {
+      "id": "096c640a-6029-4a45-b31f-3dfd1b38fd63",
+      "title": "第 1 页",
+      "background": {
+        "type": "color",
+        "color": "#007aff"
+      },
+      "elements": [
+        {
+          "type": "text",
+          "text": "主标题",
+          "left": 540,
+          "top": 360,
+          "fontSize": 56,
+          "fontWeight": 700,
+          "fill": "#ffffff",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center"
+        },
+        {
+          "type": "text",
+          "text": "副标题文案在这里\n双击即可编辑",
+          "left": 540,
+          "top": 480,
+          "fontSize": 24,
+          "fontWeight": 400,
+          "fill": "rgba(255,255,255,0.9)",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center",
+          "lineHeight": 1.5
+        }
+      ]
+    }
+  ]
+}

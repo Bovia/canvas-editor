@@ -1,0 +1,48 @@
+{
+  "id": "mountain-mist",
+  "name": "山峦晨雾",
+  "width": 1080,
+  "height": 1920,
+  "preview": "url('/templates/mountain-bg.svg') center/cover no-repeat",
+  "pages": [
+    {
+      "id": "7d77dfb4-22db-4f0a-a5f0-9cc298481100",
+      "title": "第 1 页",
+      "background": {
+        "type": "image",
+        "imageSrc": "/templates/mountain-bg.svg",
+        "offsetX": 0,
+        "offsetY": 0,
+        "scale": 1,
+        "fit": "cover"
+      },
+      "elements": [
+        {
+          "type": "text",
+          "text": "山峦晨雾",
+          "left": 540,
+          "top": 320,
+          "fontSize": 56,
+          "fontWeight": 700,
+          "fill": "#ffffff",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center"
+        },
+        {
+          "type": "text",
+          "text": "静谧 · 自然 · 远方",
+          "left": 540,
+          "top": 420,
+          "fontSize": 24,
+          "fontWeight": 400,
+          "fill": "rgba(255,255,255,0.88)",
+          "fontFamily": "PingFang SC, sans-serif",
+          "originX": "center",
+          "textAlign": "center",
+          "lineHeight": 1.5
+        }
+      ]
+    }
+  ]
+}

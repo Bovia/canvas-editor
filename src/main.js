@@ -1,16 +1,18 @@
 import { CanvasManager } from './editor/canvas-manager.js';
+import { DocumentManager } from './editor/document-manager.js';
 import { HistoryManager } from './editor/history.js';
 import {
-  buildDocumentMeta,
   downloadJSON,
   exportPNG,
-  loadDocumentJSON,
+  exportAllPagesPNG,
 } from './editor/export.js';
 import { initPanels, updateHistoryButtons, updateCanvasInfo, fitZoom } from './ui/panels.js';
+import { initPageStrip } from './ui/pages.js';
 import { getTemplate } from './templates/index.js';
 import { DRAFT_KEY, DRAFT_DEBOUNCE_MS } from './constants/draft.js';
 
 const canvasManager = new CanvasManager();
+const documentManager = new DocumentManager(canvasManager);
 const history = new HistoryManager();
 let draftTimer = null;
 
@@ -18,8 +20,16 @@ async function boot() {
   const canvasEl = document.getElementById('fabric-canvas');
   canvasManager.init(canvasEl);
 
-  initPanels(canvasManager, history, {
+  initPanels(documentManager, history, {
     onResize: () => fitZoom(canvasManager),
+  });
+
+  initPageStrip(documentManager, history, {
+    onHistoryChange: () => updateHistoryButtons(history),
+    onPageLoaded: () => {
+      fitZoom(canvasManager);
+      canvasManager.refreshBackgroundAfterLoad();
+    },
   });
 
   bindTopbar();
@@ -29,7 +39,7 @@ async function boot() {
   const restored = await tryRestoreDraft();
   if (!restored) {
     const defaultTpl = getTemplate('creative-poster');
-    await canvasManager.loadTemplate(defaultTpl);
+    await documentManager.loadTemplate(defaultTpl);
     updateCanvasInfo(defaultTpl.width, defaultTpl.height);
   }
 
@@ -45,7 +55,7 @@ function getDesignName() {
 
 function bindTopbar() {
   document.getElementById('doc-name').addEventListener('input', e => {
-    canvasManager.setName(e.target.value.trim() || '未命名设计');
+    documentManager.setName(e.target.value.trim() || '未命名设计');
     scheduleDraftSave();
   });
 
@@ -53,14 +63,12 @@ function bindTopbar() {
     history.undo();
     updateHistoryButtons(history);
     canvasManager.refreshBackgroundAfterLoad();
-    renderLayersAfterHistory();
   });
 
   document.getElementById('btn-redo').addEventListener('click', () => {
     history.redo();
     updateHistoryButtons(history);
     canvasManager.refreshBackgroundAfterLoad();
-    renderLayersAfterHistory();
   });
 
   document.getElementById('btn-export').addEventListener('click', async () => {
@@ -68,10 +76,20 @@ function bindTopbar() {
     btn.disabled = true;
     btn.textContent = '导出中…';
     try {
-      await exportPNG(canvasManager, 2, getDesignName());
+      await exportPNG(canvasManager, 2, getDesignName(), documentManager.getActivePageIndex());
     } finally {
       btn.disabled = false;
       btn.textContent = '导出 PNG';
+    }
+  });
+
+  document.getElementById('btn-export-all').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-export-all');
+    btn.disabled = true;
+    try {
+      await exportAllPagesPNG(documentManager, history, getDesignName());
+    } finally {
+      btn.disabled = false;
     }
   });
 
@@ -89,16 +107,12 @@ function bindTopbar() {
     try {
       const text = await file.text();
       const doc = JSON.parse(text);
-      await loadDocumentJSON(canvasManager, doc);
-      if (doc.meta?.name) {
-        document.getElementById('doc-name').value = doc.meta.name;
-      } else {
-        document.getElementById('doc-name').value = '未命名设计';
-      }
-      updateCanvasInfo(doc.meta?.width || 1080, doc.meta?.height || 1920);
+      await documentManager.loadDocument(doc);
+      document.getElementById('doc-name').value = doc.meta?.name || '未命名设计';
+      updateCanvasInfo(documentManager.getMeta().width, documentManager.getMeta().height);
       history.init(canvasManager.fabric, () => updateHistoryButtons(history));
       fitZoom(canvasManager);
-      saveDraft(buildDocumentMeta(canvasManager));
+      saveDraft(await documentManager.buildDocument());
     } catch {
       alert('无法打开项目文件，请检查 JSON 格式');
     }
@@ -106,8 +120,8 @@ function bindTopbar() {
   });
 }
 
-function saveProjectJSON() {
-  const doc = buildDocumentMeta(canvasManager);
+async function saveProjectJSON() {
+  const doc = await documentManager.buildDocument();
   doc.meta.name = getDesignName();
   downloadJSON(doc);
   saveDraft(doc);
@@ -160,8 +174,8 @@ function setupAutoSave() {
 
 function scheduleDraftSave() {
   clearTimeout(draftTimer);
-  draftTimer = setTimeout(() => {
-    const doc = buildDocumentMeta(canvasManager);
+  draftTimer = setTimeout(async () => {
+    const doc = await documentManager.buildDocument();
     doc.meta.name = getDesignName();
     saveDraft(doc);
   }, DRAFT_DEBOUNCE_MS);
@@ -189,19 +203,15 @@ function readDraft() {
 
 async function tryRestoreDraft() {
   const draft = readDraft();
-  if (!draft?.canvas) return false;
+  if (!draft?.pages?.length && !draft?.canvas) return false;
 
   const restore = confirm('发现未保存草稿，是否恢复？');
   if (!restore) return false;
 
-  await loadDocumentJSON(canvasManager, draft);
+  await documentManager.loadDocument(draft);
   document.getElementById('doc-name').value = draft.meta?.name || '未命名设计';
-  updateCanvasInfo(draft.meta?.width || 1080, draft.meta?.height || 1920);
+  updateCanvasInfo(documentManager.getMeta().width, documentManager.getMeta().height);
   return true;
-}
-
-function renderLayersAfterHistory() {
-  canvasManager.fabric.requestRenderAll();
 }
 
 boot();

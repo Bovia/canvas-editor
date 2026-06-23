@@ -1,0 +1,18 @@
+{
+  "id": "blank-dark",
+  "name": "空白深色",
+  "width": 1080,
+  "height": 1920,
+  "preview": "linear-gradient(180deg,#1d1d1f,#2c2c2e)",
+  "pages": [
+    {
+      "id": "af700bb1-6672-4725-8bbc-7db06516e492",
+      "title": "第 1 页",
+      "background": {
+        "type": "color",
+        "color": "#1d1d1f"
+      },
+      "elements": []
+    }
+  ]
+}

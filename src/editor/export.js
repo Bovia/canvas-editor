@@ -17,19 +17,8 @@ export function formatExportDate() {
   return `${y}${m}${day}`;
 }
 
-export function buildDocumentMeta(canvasManager) {
-  const { width, height, name } = canvasManager.getMeta();
-  return {
-    version: '0.2',
-    meta: {
-      name,
-      width,
-      height,
-      createdAt: new Date().toISOString(),
-    },
-    background: canvasManager.getBackgroundState(),
-    canvas: canvasManager.toJSON(),
-  };
+export function buildDocumentMeta(documentManager) {
+  return documentManager.buildDocument();
 }
 
 export function downloadJSON(doc, filename) {
@@ -43,7 +32,7 @@ export function downloadJSON(doc, filename) {
   URL.revokeObjectURL(url);
 }
 
-export async function exportPNG(canvasManager, multiplier = 2, designName) {
+export async function exportPNG(canvasManager, multiplier = 2, designName, pageIndex = 0) {
   const fabric = canvasManager.fabric;
   const prevActive = fabric.getActiveObject();
   fabric.discardActiveObject();
@@ -83,10 +72,11 @@ export async function exportPNG(canvasManager, multiplier = 2, designName) {
 
     const safeName = getSafeDesignName(designName ?? canvasManager.getMeta().name);
     const date = formatExportDate();
+    const pageSuffix = pageIndex > 0 ? `_p${pageIndex + 1}` : '';
 
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = `${safeName}_${date}.png`;
+    a.download = `${safeName}${pageSuffix}_${date}.png`;
     a.click();
   } finally {
     exportCanvas.dispose();
@@ -97,22 +87,23 @@ export async function exportPNG(canvasManager, multiplier = 2, designName) {
   }
 }
 
-export async function loadDocumentJSON(canvasManager, doc) {
-  const meta = doc.meta || {};
-  if (meta.width && meta.height) {
-    canvasManager.resize(meta.width, meta.height);
-  }
-  if (meta.name) {
-    canvasManager.setName(meta.name);
+export async function exportAllPagesPNG(documentManager, history, designName) {
+  const total = documentManager.getPageCount();
+  const current = documentManager.getActivePageIndex();
+  const safeName = getSafeDesignName(designName);
+  const date = formatExportDate();
+
+  for (let i = 0; i < total; i++) {
+    await documentManager.switchPage(i, {
+      onLoaded: () => history.init(documentManager.canvasManager.fabric, () => {}),
+    });
+    await exportPNG(documentManager.canvasManager, 2, `${safeName}_p${i + 1}`, 0);
+    await new Promise(r => setTimeout(r, 300));
   }
 
-  if (doc.canvas) {
-    await canvasManager.loadFromJSON(doc.canvas);
-  } else if (doc.background) {
-    await canvasManager.applyBackgroundState(doc.background);
-  } else if (meta.backgroundColor) {
-    await canvasManager.setBackgroundColor(meta.backgroundColor);
-  }
+  await documentManager.switchPage(current, {
+    onLoaded: () => history.init(documentManager.canvasManager.fabric, () => {}),
+  });
 }
 
 export function createTextObject(opts) {
