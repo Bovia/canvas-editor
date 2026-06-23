@@ -10,8 +10,8 @@ date: 2026-06
 devices:
   - desktop
   - tablet
-demoUrl: https://canvas-editor.vercel.app
-githubUrl: https://github.com/bovia-pwc/canvas-editor
+demoUrl: https://canva-two-eosin.vercel.app
+githubUrl: https://github.com/bovia-s-projects/canva
 ---
 
 ## 为什么做这个

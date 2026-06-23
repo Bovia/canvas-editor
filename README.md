@@ -43,6 +43,10 @@ npm run preview
 - [ROADMAP.md](./ROADMAP.md) — 落地路线图（Phase 0–6，含 AI 生图规划）
 - [CHANGELOG.md](./CHANGELOG.md) — 版本变更记录
 
+## 在线演示
+
+- 生产环境：[canva-two-eosin.vercel.app](https://canva-two-eosin.vercel.app)
+
 ## 技术栈
 
 - Vite
