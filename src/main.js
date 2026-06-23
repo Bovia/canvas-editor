@@ -6,17 +6,26 @@ import {
   exportPNG,
   exportAllPagesPNG,
 } from './editor/export.js';
-import { initPanels, updateHistoryButtons, updateCanvasInfo, fitZoom } from './ui/panels.js';
+import { initPanels, updateHistoryButtons, updateCanvasInfo, fitZoom, syncCanvasSizeSelect } from './ui/panels.js';
 import { initPageStrip } from './ui/pages.js';
-import { getTemplate } from './templates/index.js';
+import { initToast, toastSuccess, toastError } from './ui/toast.js';
+import { initConfirm, showConfirm } from './ui/confirm.js';
+import { initWelcome, showWelcome, hideWelcome } from './ui/welcome.js';
+import { initMobileGate, isMobileDevice } from './ui/mobile.js';
 import { DRAFT_KEY, DRAFT_DEBOUNCE_MS } from './constants/draft.js';
+import { saveRecentEntry } from './constants/recent.js';
+import { getTemplate } from './templates/index.js';
 
 const canvasManager = new CanvasManager();
 const documentManager = new DocumentManager(canvasManager);
 const history = new HistoryManager();
 let draftTimer = null;
+let editorReady = false;
 
 async function boot() {
+  initToast();
+  initConfirm();
+
   const canvasEl = document.getElementById('fabric-canvas');
   canvasManager.init(canvasEl);
 
@@ -36,14 +45,80 @@ async function boot() {
   bindKeyboard();
   setupAutoSave();
 
-  const restored = await tryRestoreDraft();
-  if (!restored) {
-    const defaultTpl = getTemplate('creative-poster');
-    await documentManager.loadTemplate(defaultTpl);
-    updateCanvasInfo(defaultTpl.width, defaultTpl.height);
+  initWelcome(handleDesignStart);
+
+  const isMobile = initMobileGate(canvasManager);
+
+  if (isMobile) {
+    const tpl = getTemplate('blank-light');
+    await loadDesign({ type: 'template', template: tpl });
+    await finishEditorBoot();
+    hideWelcome();
+    return;
   }
 
-  history.init(canvasManager.fabric, () => updateHistoryButtons(history));
+  const params = new URLSearchParams(location.search);
+  if (params.get('edit') === '1') {
+    const restored = await tryRestoreDraft();
+    if (restored) {
+      await finishEditorBoot();
+      hideWelcome();
+      return;
+    }
+  }
+
+  const draft = readDraft();
+  if (draft?.pages?.length || draft?.canvas) {
+    const restore = await showConfirm('发现未保存草稿，是否恢复？', {
+      title: '恢复草稿',
+      okText: '恢复',
+      cancelText: '新建设计',
+    });
+    if (restore) {
+      await documentManager.loadDocument(draft);
+      document.getElementById('doc-name').value = draft.meta?.name || '未命名设计';
+      await finishEditorBoot();
+      hideWelcome();
+      recordRecent(await documentManager.buildDocument());
+      return;
+    }
+  }
+
+  showWelcome();
+}
+
+async function handleDesignStart(opts) {
+  await loadDesign(opts);
+  await finishEditorBoot();
+  recordRecent(await documentManager.buildDocument());
+}
+
+async function loadDesign(opts) {
+  if (opts.type === 'blank') {
+    await documentManager.loadBlank(opts.width, opts.height);
+    document.getElementById('doc-name').value = '未命名设计';
+    updateCanvasInfo(opts.width, opts.height);
+    syncCanvasSizeSelect(opts.width, opts.height);
+  } else if (opts.type === 'template') {
+    await documentManager.loadTemplate(opts.template);
+    document.getElementById('doc-name').value = opts.template.name || '未命名设计';
+    updateCanvasInfo(documentManager.getMeta().width, documentManager.getMeta().height);
+    syncCanvasSizeSelect(documentManager.getMeta().width, documentManager.getMeta().height);
+  } else if (opts.type === 'document') {
+    await documentManager.loadDocument(opts.doc);
+    document.getElementById('doc-name').value = opts.doc.meta?.name || '未命名设计';
+    updateCanvasInfo(documentManager.getMeta().width, documentManager.getMeta().height);
+    syncCanvasSizeSelect(documentManager.getMeta().width, documentManager.getMeta().height);
+  }
+}
+
+async function finishEditorBoot() {
+  if (!editorReady) {
+    history.init(canvasManager.fabric, () => updateHistoryButtons(history));
+    editorReady = true;
+  } else {
+    history.init(canvasManager.fabric, () => updateHistoryButtons(history));
+  }
   updateHistoryButtons(history);
   fitZoom(canvasManager);
 }
@@ -53,7 +128,24 @@ function getDesignName() {
   return val || '未命名设计';
 }
 
+function recordRecent(doc) {
+  if (doc) saveRecentEntry(doc);
+}
+
 function bindTopbar() {
+  document.getElementById('btn-new').addEventListener('click', async () => {
+    if (isMobileDevice()) {
+      toastError('请用电脑编辑');
+      return;
+    }
+    const leave = await showConfirm('新建设计将放弃当前未保存的更改，是否继续？', {
+      title: '新建设计',
+      okText: '继续',
+    });
+    if (!leave) return;
+    showWelcome();
+  });
+
   document.getElementById('doc-name').addEventListener('input', e => {
     documentManager.setName(e.target.value.trim() || '未命名设计');
     scheduleDraftSave();
@@ -77,6 +169,9 @@ function bindTopbar() {
     btn.textContent = '导出中…';
     try {
       await exportPNG(canvasManager, 2, getDesignName(), documentManager.getActivePageIndex());
+      toastSuccess('PNG 已导出');
+    } catch {
+      toastError('导出失败，请重试');
     } finally {
       btn.disabled = false;
       btn.textContent = '导出 PNG';
@@ -88,6 +183,9 @@ function bindTopbar() {
     btn.disabled = true;
     try {
       await exportAllPagesPNG(documentManager, history, getDesignName());
+      toastSuccess('全部页面已导出');
+    } catch {
+      toastError('导出失败，请重试');
     } finally {
       btn.disabled = false;
     }
@@ -107,14 +205,17 @@ function bindTopbar() {
     try {
       const text = await file.text();
       const doc = JSON.parse(text);
+      hideWelcome();
       await documentManager.loadDocument(doc);
       document.getElementById('doc-name').value = doc.meta?.name || '未命名设计';
       updateCanvasInfo(documentManager.getMeta().width, documentManager.getMeta().height);
-      history.init(canvasManager.fabric, () => updateHistoryButtons(history));
-      fitZoom(canvasManager);
-      saveDraft(await documentManager.buildDocument());
+      await finishEditorBoot();
+      const saved = await documentManager.buildDocument();
+      saveDraft(saved);
+      recordRecent(saved);
+      toastSuccess('项目已打开');
     } catch {
-      alert('无法打开项目文件，请检查 JSON 格式');
+      toastError('无法打开项目文件，请检查 JSON 格式');
     }
     e.target.value = '';
   });
@@ -125,6 +226,8 @@ async function saveProjectJSON() {
   doc.meta.name = getDesignName();
   downloadJSON(doc);
   saveDraft(doc);
+  recordRecent(doc);
+  toastSuccess('项目已保存');
 }
 
 function bindKeyboard() {
@@ -132,6 +235,7 @@ function bindKeyboard() {
     const tag = e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.target.isContentEditable) return;
+    if (document.body.classList.contains('mobile-readonly')) return;
 
     const mod = e.metaKey || e.ctrlKey;
 
@@ -178,6 +282,7 @@ function scheduleDraftSave() {
     const doc = await documentManager.buildDocument();
     doc.meta.name = getDesignName();
     saveDraft(doc);
+    recordRecent(doc);
   }, DRAFT_DEBOUNCE_MS);
 }
 
@@ -204,10 +309,6 @@ function readDraft() {
 async function tryRestoreDraft() {
   const draft = readDraft();
   if (!draft?.pages?.length && !draft?.canvas) return false;
-
-  const restore = confirm('发现未保存草稿，是否恢复？');
-  if (!restore) return false;
-
   await documentManager.loadDocument(draft);
   document.getElementById('doc-name').value = draft.meta?.name || '未命名设计';
   updateCanvasInfo(documentManager.getMeta().width, documentManager.getMeta().height);

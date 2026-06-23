@@ -1,5 +1,8 @@
 /** 多页缩略图条 UI（Phase 4.2） */
 
+import { showConfirm } from './confirm.js';
+import { toastWarning } from './toast.js';
+
 function pagePreviewStyle(background) {
   if (!background) return 'background:#f5f5f7';
   if (background.type === 'image' && background.imageSrc) {
@@ -76,10 +79,11 @@ export function initPageStrip(documentManager, history, callbacks = {}) {
 
   document.getElementById('page-delete').addEventListener('click', async () => {
     if (documentManager.getPageCount() <= 1) {
-      alert('至少保留 1 页');
+      toastWarning('至少保留 1 页');
       return;
     }
-    if (!confirm('确定删除当前页？')) return;
+    const ok = await showConfirm('确定删除当前页？', { title: '删除页面', okText: '删除' });
+    if (!ok) return;
     await documentManager.deletePage();
     reinitHistory();
     render();

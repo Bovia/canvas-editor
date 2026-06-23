@@ -307,6 +307,15 @@ Document
 
 **版本：** `1.0.0` — 对外 Beta
 
+### Phase 5 验收
+
+- [x] 欢迎页：选尺寸 → 空白 / 模板
+- [x] 最近 5 个项目（localStorage）
+- [x] 首屏 gzip JS < 150KB（当前 ~102KB）
+- [x] 统一 toast，无裸 `alert`
+- [x] 移动端只读 +「请用电脑编辑」
+- [x] README：快捷键 + 模板贡献说明
+
 ---
 
 ## Phase 6：AI 能力（项目尾声）

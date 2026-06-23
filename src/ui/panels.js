@@ -1,4 +1,5 @@
-import { FabricText } from 'fabric';
+import { toastWarning } from './toast.js';
+import { showConfirm } from './confirm.js';
 import { TEMPLATES, CANVAS_PRESETS } from '../templates/index.js';
 import { FONT_WHITELIST, FONT_WEIGHTS, normalizeFontFamily } from '../constants/fonts.js';
 
@@ -82,7 +83,8 @@ function renderTemplateGrid(documentManager, history) {
       const tpl = TEMPLATES.find(t => t.id === card.dataset.id);
       if (!tpl) return;
       if (canvasManager.getObjects().length > 0 || documentManager.getPageCount() > 1) {
-        if (!confirm('应用模板将替换全部页面内容，是否继续？')) return;
+        const ok = await showConfirm('应用模板将替换全部页面内容，是否继续？', { title: '应用模板' });
+        if (!ok) return;
       }
       await documentManager.loadTemplate(tpl);
       syncCanvasSizeSelect(tpl.width, tpl.height);
@@ -204,7 +206,7 @@ function initUploadPanel(canvasManager) {
 
   setBgBtn.addEventListener('click', async () => {
     const ok = await canvasManager.setBackgroundFromLastUpload();
-    if (!ok) alert('请先上传一张图片');
+    if (!ok) toastWarning('请先上传一张图片');
   });
 
   document.getElementById('set-bg-color').addEventListener('click', () => {
@@ -474,7 +476,7 @@ export function updateHistoryButtons(history) {
   document.getElementById('btn-redo').disabled = !history.canRedo();
 }
 
-export { updateCanvasInfo, fitZoom };
+export { updateCanvasInfo, fitZoom, syncCanvasSizeSelect };
 
 function rgbToHex(color) {
   if (!color || typeof color !== 'string') return '#1d1d1f';

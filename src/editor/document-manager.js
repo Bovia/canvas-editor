@@ -143,6 +143,16 @@ export class DocumentManager {
     this.#emit('pagechange', this.#activePageIndex);
   }
 
+  async loadBlank(width, height, name = '未命名设计') {
+    this.#meta = { name, width, height };
+    this.#canvasManager.setName(name);
+    this.#pages = [createEmptyPage(0, width, height)];
+    this.#activePageIndex = 0;
+    await this.loadPageToCanvas(this.#pages[0]);
+    this.#emit('pageschange');
+    this.#emit('pagechange', 0);
+  }
+
   async loadTemplate(template) {
     const tpl = normalizeTemplate(template);
     this.#meta = {
