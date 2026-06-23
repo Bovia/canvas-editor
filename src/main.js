@@ -82,6 +82,7 @@ async function boot() {
       recordRecent(await documentManager.buildDocument());
       return;
     }
+    clearDraft();
   }
 
   showWelcome();
@@ -143,6 +144,7 @@ function bindTopbar() {
       okText: '继续',
     });
     if (!leave) return;
+    clearDraft();
     showWelcome();
   });
 
@@ -290,6 +292,12 @@ function saveDraft(doc) {
   try {
     localStorage.setItem(DRAFT_KEY, JSON.stringify(doc));
   } catch { /* quota */ }
+}
+
+function clearDraft() {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch { /* ignore */ }
 }
 
 function readDraft() {

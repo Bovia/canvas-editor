@@ -3,6 +3,7 @@ import { showConfirm } from './confirm.js';
 import { initAiPanel } from './ai-panel.js';
 import { TEMPLATES, CANVAS_PRESETS } from '../templates/index.js';
 import { FONT_WHITELIST, FONT_WEIGHTS, normalizeFontFamily } from '../constants/fonts.js';
+import { isTextObject } from '../editor/export.js';
 
 function templatePreviewStyle(t) {
   if (!t.preview) return 'background:#f5f5f7';
@@ -241,8 +242,8 @@ function renderLayerList(canvasManager) {
 
   let html = objects.map(obj => {
     const isGroup = obj.type === 'group';
-    const icon = isGroup ? '▦' : (obj instanceof FabricText ? 'T' : '🖼');
-    const name = obj.layerName || (obj instanceof FabricText ? obj.text?.slice(0, 12) : isGroup ? '组合' : '图片') || '元素';
+    const icon = isGroup ? '▦' : (isTextObject(obj) ? 'T' : '🖼');
+    const name = obj.layerName || (isTextObject(obj) ? obj.text?.slice(0, 12) : isGroup ? '组合' : '图片') || '元素';
     const selected = obj === active || (active?.type === 'activeselection' && active.contains?.(obj)) ? 'selected' : '';
     const lockIcon = obj.lockMovementX ? '<span class="layer-lock" title="已锁定">🔒</span>' : '';
     return `
@@ -482,7 +483,17 @@ export { updateCanvasInfo, fitZoom, syncCanvasSizeSelect };
 
 function rgbToHex(color) {
   if (!color || typeof color !== 'string') return '#1d1d1f';
-  if (color.startsWith('#')) return color;
+  if (color.startsWith('#')) {
+    if (color.length === 4) {
+      return `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}`;
+    }
+    return color;
+  }
+  const match = color.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (match) {
+    const hex = n => (+n).toString(16).padStart(2, '0');
+    return `#${hex(match[1])}${hex(match[2])}${hex(match[3])}`;
+  }
   return '#1d1d1f';
 }
 

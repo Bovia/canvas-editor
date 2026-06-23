@@ -11,16 +11,18 @@ export class DocumentManager {
   #canvasManager = null;
   #pages = [];
   #activePageIndex = 0;
-  #meta = { name: '未命名设计', width: 1080, height: 1920 };
-  #listeners = new Set();
+  #meta = { id: null, name: '未命名设计', width: 1080, height: 1920, createdAt: null };
+  #listeners = [];
 
   constructor(canvasManager) {
     this.#canvasManager = canvasManager;
   }
 
   on(event, fn) {
-    this.#listeners.add({ event, fn });
-    return () => this.#listeners.delete({ event, fn });
+    this.#listeners.push({ event, fn });
+    return () => {
+      this.#listeners = this.#listeners.filter(l => l.fn !== fn);
+    };
   }
 
   #emit(event, payload) {
@@ -144,7 +146,13 @@ export class DocumentManager {
   }
 
   async loadBlank(width, height, name = '未命名设计') {
-    this.#meta = { name, width, height };
+    this.#meta = {
+      id: crypto.randomUUID(),
+      name,
+      width,
+      height,
+      createdAt: new Date().toISOString(),
+    };
     this.#canvasManager.setName(name);
     this.#pages = [createEmptyPage(0, width, height)];
     this.#activePageIndex = 0;
@@ -156,9 +164,11 @@ export class DocumentManager {
   async loadTemplate(template) {
     const tpl = normalizeTemplate(template);
     this.#meta = {
+      id: crypto.randomUUID(),
       name: tpl.name || this.#meta.name,
       width: tpl.width,
       height: tpl.height,
+      createdAt: new Date().toISOString(),
     };
     this.#canvasManager.setName(this.#meta.name);
     this.#pages = tpl.pages.map((p, i) => ({
@@ -177,9 +187,11 @@ export class DocumentManager {
   async loadDocument(doc) {
     const normalized = normalizeDocument(doc);
     this.#meta = {
+      id: normalized.meta.id || crypto.randomUUID(),
       name: normalized.meta.name || '未命名设计',
       width: normalized.meta.width || 1080,
       height: normalized.meta.height || 1920,
+      createdAt: normalized.meta.createdAt || new Date().toISOString(),
     };
     this.#canvasManager.setName(this.#meta.name);
     this.#pages = normalized.pages;
@@ -197,10 +209,12 @@ export class DocumentManager {
     return {
       version: '0.3',
       meta: {
+        id: this.#meta.id || (this.#meta.id = crypto.randomUUID()),
         name: this.#meta.name,
         width: this.#meta.width,
         height: this.#meta.height,
-        createdAt: new Date().toISOString(),
+        createdAt: this.#meta.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       },
       activePageIndex: this.#activePageIndex,
       pages: this.#pages.map(p => ({
@@ -214,9 +228,16 @@ export class DocumentManager {
   }
 
   async resizeDocument(width, height) {
+    await this.persistCurrentPage();
     this.#meta.width = width;
     this.#meta.height = height;
     await this.#canvasManager.resize(width, height);
+    const captured = capturePageFromCanvas(this.#canvasManager);
+    const page = this.#pages[this.#activePageIndex];
+    if (page) {
+      page.background = captured.background;
+      page.canvas = captured.canvas;
+    }
     this.#emit('resize');
   }
 

@@ -1,5 +1,5 @@
-import { Canvas, FabricText, Group, ActiveSelection } from 'fabric';
-import { createTextObject, createImageObject } from './export.js';
+import { Canvas, Group, ActiveSelection } from 'fabric';
+import { createTextObject, createImageObject, isTextObject } from './export.js';
 import {
   normalizeBackgroundState,
   applyBackgroundTransform,
@@ -23,7 +23,7 @@ export class CanvasManager {
   #height = 1920;
   #name = '未命名设计';
   #backgroundColor = '#f5f5f7';
-  #listeners = new Set();
+  #listeners = [];
   #historyPaused = false;
   #lastUploadSrc = null;
   #emptyClickStart = null;
@@ -84,18 +84,26 @@ export class CanvasManager {
 
     this.#canvas.on('mouse:dblclick', opt => {
       const target = opt.target;
-      if (target instanceof FabricText && !target.isBackground) {
+      if (isTextObject(target) && typeof target.enterEditing === 'function') {
         target.enterEditing();
         target.selectAll();
       }
+    });
+
+    this.#canvas.on('text:changed', () => this.#emit('modified'));
+    this.#canvas.on('editing:exited', () => {
+      this.#emit('modified');
+      this.#emit('changed');
     });
 
     return this;
   }
 
   on(event, fn) {
-    this.#listeners.add({ event, fn });
-    return () => this.#listeners.delete({ event, fn });
+    this.#listeners.push({ event, fn });
+    return () => {
+      this.#listeners = this.#listeners.filter(l => l.fn !== fn);
+    };
   }
 
   #emit(event, payload) {
@@ -350,6 +358,10 @@ export class CanvasManager {
     this.#canvas.add(obj);
     this.#canvas.setActiveObject(obj);
     this.#canvas.requestRenderAll();
+    if (typeof obj.enterEditing === 'function') {
+      obj.enterEditing();
+      obj.selectAll();
+    }
   }
 
   addBody() {
@@ -369,6 +381,10 @@ export class CanvasManager {
     this.#canvas.add(obj);
     this.#canvas.setActiveObject(obj);
     this.#canvas.requestRenderAll();
+    if (typeof obj.enterEditing === 'function') {
+      obj.enterEditing();
+      obj.selectAll();
+    }
   }
 
   async addImageFromFile(file) {
@@ -409,7 +425,7 @@ export class CanvasManager {
 
   isTextEditing() {
     const obj = this.#canvas.getActiveObject();
-    return obj instanceof FabricText && obj.isEditing === true;
+    return isTextObject(obj) && obj.isEditing === true;
   }
 
   setActiveObject(obj) {
@@ -450,6 +466,7 @@ export class CanvasManager {
       this.#canvas.add(cloned);
       this.#canvas.setActiveObject(cloned);
       this.#canvas.requestRenderAll();
+      this.#emit('changed');
     });
   }
 
@@ -501,14 +518,14 @@ export class CanvasManager {
 
   getEditableTextObject() {
     const active = this.getActiveObject();
-    if (active instanceof FabricText && !active.isBackground) return active;
+    if (isTextObject(active)) return active;
     if (active?.type === 'activeselection' && active.size() === 1) {
       const single = active.getObjects()[0];
-      if (single instanceof FabricText) return single;
+      if (isTextObject(single)) return single;
     }
     if (active?.type === 'group' && active.size() === 1) {
       const single = active.getObjects()[0];
-      if (single instanceof FabricText) return single;
+      if (isTextObject(single)) return single;
     }
     return null;
   }

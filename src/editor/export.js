@@ -1,4 +1,4 @@
-import { Canvas, FabricText, FabricImage } from 'fabric';
+import { Canvas, IText, FabricImage } from 'fabric';
 import { applyBackgroundTransform, createBackgroundColorRect } from './background.js';
 import { normalizeFontFamily } from '../constants/fonts.js';
 
@@ -106,8 +106,14 @@ export async function exportAllPagesPNG(documentManager, history, designName) {
   });
 }
 
+export function isTextObject(obj) {
+  if (!obj || obj.isBackground) return false;
+  const t = obj.type;
+  return t === 'i-text' || t === 'text' || t === 'textbox';
+}
+
 export function createTextObject(opts) {
-  return new FabricText(opts.text || '文字', {
+  return new IText(opts.text || '文字', {
     left: opts.left ?? 100,
     top: opts.top ?? 100,
     fontSize: opts.fontSize ?? 32,
@@ -118,6 +124,7 @@ export function createTextObject(opts) {
     originY: opts.originY ?? 'top',
     textAlign: opts.textAlign ?? 'left',
     lineHeight: opts.lineHeight ?? 1.2,
+    editable: true,
     id: opts.id ?? crypto.randomUUID(),
     layerName: opts.layerName ?? opts.text ?? '文字',
   });

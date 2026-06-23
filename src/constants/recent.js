@@ -26,9 +26,17 @@ export function saveRecentEntry(doc) {
 
   doc.meta.id = entry.id;
 
-  let items = listRecent().filter(i => i.id !== entry.id);
+  const prevItems = listRecent();
+  let items = prevItems.filter(i => i.id !== entry.id);
   items.unshift(entry);
   items = items.slice(0, RECENT_MAX);
+
+  const keepIds = new Set(items.map(i => i.id));
+  for (const old of prevItems) {
+    if (!keepIds.has(old.id)) {
+      localStorage.removeItem(RECENT_DOC_PREFIX + old.id);
+    }
+  }
 
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(items));
