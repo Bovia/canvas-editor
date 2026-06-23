@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Canvas 图文编辑器</title>
+  <link rel="stylesheet" href="/src/styles/main.css" />
+</head>
+<body>
+  <!-- 顶栏 -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo">Canvas</div>
+      <div class="topbar-divider"></div>
+      <button type="button" id="btn-undo" class="icon-btn" title="撤销 (⌘Z)" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h10a5 5 0 015 5v2M3 10l4-4M3 10l4 4"/></svg>
+      </button>
+      <button type="button" id="btn-redo" class="icon-btn" title="重做 (⌘⇧Z)" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10H11a5 5 0 00-5 5v2M21 10l-4-4M21 10l-4 4"/></svg>
+      </button>
+    </div>
+    <div class="topbar-center">
+      <input type="text" id="doc-name" class="doc-name-input" value="未命名设计" />
+    </div>
+    <div class="topbar-right">
+      <select id="canvas-size" class="size-select">
+        <option value="1080x1920">竖版海报 1080×1920</option>
+        <option value="1080x1080">方形 1080×1080</option>
+        <option value="750x1334">手机屏 750×1334</option>
+        <option value="1920x1080">横版 1920×1080</option>
+      </select>
+      <button type="button" id="btn-save-json" class="btn-secondary">保存项目</button>
+      <button type="button" id="btn-load-json" class="btn-secondary">打开项目</button>
+      <input type="file" id="load-json-input" accept=".json" hidden />
+      <button type="button" id="btn-export" class="btn-primary">导出 PNG</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- 左侧导航 -->
+    <nav class="side-nav">
+      <button type="button" class="nav-item active" data-panel="templates" title="模板">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>模板</span>
+      </button>
+      <button type="button" class="nav-item" data-panel="text" title="文字">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+        <span>文字</span>
+      </button>
+      <button type="button" class="nav-item" data-panel="upload" title="上传">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+        <span>上传</span>
+      </button>
+      <button type="button" class="nav-item" data-panel="layers" title="图层">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        <span>图层</span>
+      </button>
+    </nav>
+
+    <!-- 左侧面板 -->
+    <aside class="side-panel">
+      <div id="panel-templates" class="panel-content active">
+        <h3 class="panel-title">模板</h3>
+        <div id="template-grid" class="template-grid"></div>
+      </div>
+      <div id="panel-text" class="panel-content">
+        <h3 class="panel-title">文字</h3>
+        <button type="button" class="panel-action-btn" id="add-heading">添加标题</button>
+        <button type="button" class="panel-action-btn" id="add-body">添加正文</button>
+        <div class="prop-section" id="text-props" hidden>
+          <h4 class="prop-title">文字属性</h4>
+          <label class="prop-label">字号</label>
+          <div class="prop-row">
+            <input type="range" id="prop-font-size" min="12" max="120" value="32" />
+            <span id="prop-font-size-val" class="prop-val">32</span>
+          </div>
+          <label class="prop-label">颜色</label>
+          <input type="color" id="prop-color" value="#1d1d1f" class="prop-color" />
+          <label class="prop-label">对齐</label>
+          <div class="align-btns">
+            <button type="button" class="align-btn active" data-align="left">左</button>
+            <button type="button" class="align-btn" data-align="center">中</button>
+            <button type="button" class="align-btn" data-align="right">右</button>
+          </div>
+        </div>
+      </div>
+      <div id="panel-upload" class="panel-content">
+        <h3 class="panel-title">上传</h3>
+        <label class="upload-zone" id="upload-zone">
+          <input type="file" id="upload-input" accept="image/*" hidden />
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+          <span>点击或拖拽上传图片</span>
+        </label>
+        <button type="button" class="panel-action-btn" id="set-bg-color">设置背景色</button>
+        <input type="color" id="bg-color-picker" value="#f5f5f7" class="prop-color" />
+      </div>
+      <div id="panel-layers" class="panel-content">
+        <h3 class="panel-title">图层</h3>
+        <ul id="layer-list" class="layer-list"></ul>
+      </div>
+    </aside>
+
+    <!-- 画布区 -->
+    <main class="canvas-area" id="canvas-area">
+      <div class="canvas-wrapper" id="canvas-wrapper">
+        <div class="canvas-shadow">
+          <canvas id="fabric-canvas"></canvas>
+        </div>
+      </div>
+    </main>
+
+    <!-- 选中浮动工具条 -->
+    <div id="float-toolbar" class="float-toolbar" hidden>
+      <button type="button" id="tb-duplicate" class="tb-btn" title="复制">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+      </button>
+      <button type="button" id="tb-lock" class="tb-btn" title="锁定">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+      </button>
+      <button type="button" id="tb-delete" class="tb-btn tb-danger" title="删除">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- 底栏 -->
+  <footer class="bottombar">
+    <span id="canvas-info" class="canvas-info">1080 × 1920</span>
+    <div class="zoom-control">
+      <button type="button" id="zoom-out" class="icon-btn-sm">−</button>
+      <input type="range" id="zoom-slider" min="10" max="200" value="50" />
+      <span id="zoom-label" class="zoom-label">50%</span>
+      <button type="button" id="zoom-in" class="icon-btn-sm">+</button>
+      <button type="button" id="zoom-fit" class="btn-text">适应窗口</button>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

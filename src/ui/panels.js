@@ -1,0 +1,330 @@
+import { FabricText } from 'fabric';
+import { TEMPLATES, CANVAS_PRESETS } from '../templates/index.js';
+
+export function initPanels(canvasManager, history, callbacks) {
+  initNavTabs();
+  renderTemplateGrid(canvasManager, history);
+  initTextPanel(canvasManager);
+  initUploadPanel(canvasManager);
+  initLayerPanel(canvasManager);
+  initFloatToolbar(canvasManager, history);
+  initZoom(canvasManager);
+  initCanvasSize(canvasManager, history);
+
+  canvasManager.on('selection', obj => {
+    updateTextPropsPanel(obj);
+    updateFloatToolbar(obj);
+    highlightLayerItem(obj);
+  });
+
+  canvasManager.on('changed', () => {
+    renderLayerList(canvasManager);
+    if (canvasManager.shouldRecordHistory()) {
+      history.push();
+    }
+  });
+
+  canvasManager.on('modified', () => {
+    if (canvasManager.shouldRecordHistory()) {
+      history.push();
+    }
+    const obj = canvasManager.getActiveObject();
+    updateTextPropsPanel(obj);
+  });
+
+  canvasManager.on('resize', () => {
+    callbacks.onResize?.();
+    fitZoom(canvasManager);
+  });
+
+  renderLayerList(canvasManager);
+}
+
+function initNavTabs() {
+  const navItems = document.querySelectorAll('.nav-item');
+  const panels = document.querySelectorAll('.panel-content');
+
+  navItems.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const panelId = btn.dataset.panel;
+      navItems.forEach(b => b.classList.toggle('active', b === btn));
+      panels.forEach(p => {
+        p.classList.toggle('active', p.id === `panel-${panelId}`);
+      });
+    });
+  });
+}
+
+function renderTemplateGrid(canvasManager, history) {
+  const grid = document.getElementById('template-grid');
+  grid.innerHTML = TEMPLATES.map(t => `
+    <button type="button" class="template-card" data-id="${t.id}">
+      <div class="template-card-preview" style="background:${t.preview}">${t.name}</div>
+      <div class="template-card-name">${t.width}×${t.height}</div>
+    </button>
+  `).join('');
+
+  grid.querySelectorAll('.template-card').forEach(card => {
+    card.addEventListener('click', async () => {
+      const tpl = TEMPLATES.find(t => t.id === card.dataset.id);
+      if (!tpl) return;
+      if (canvasManager.getObjects().length > 0) {
+        if (!confirm('应用模板将替换当前画布内容，是否继续？')) return;
+      }
+      await canvasManager.loadTemplate(tpl);
+      syncCanvasSizeSelect(tpl.width, tpl.height);
+      history.init(canvasManager.fabric, () => updateHistoryButtons(history));
+      updateCanvasInfo(tpl.width, tpl.height);
+    });
+  });
+}
+
+function initTextPanel(canvasManager) {
+  document.getElementById('add-heading').addEventListener('click', () => {
+    canvasManager.addHeading();
+  });
+  document.getElementById('add-body').addEventListener('click', () => {
+    canvasManager.addBody();
+  });
+
+  const fontSize = document.getElementById('prop-font-size');
+  const fontSizeVal = document.getElementById('prop-font-size-val');
+  const color = document.getElementById('prop-color');
+  const alignBtns = document.querySelectorAll('.align-btn');
+
+  fontSize.addEventListener('input', () => {
+    fontSizeVal.textContent = fontSize.value;
+    canvasManager.updateTextProps({ fontSize: +fontSize.value });
+  });
+
+  color.addEventListener('input', () => {
+    canvasManager.updateTextProps({ fill: color.value });
+  });
+
+  alignBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      alignBtns.forEach(b => b.classList.toggle('active', b === btn));
+      canvasManager.updateTextProps({ textAlign: btn.dataset.align });
+    });
+  });
+}
+
+function updateTextPropsPanel(obj) {
+  const section = document.getElementById('text-props');
+  if (!(obj instanceof FabricText)) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  document.getElementById('prop-font-size').value = obj.fontSize || 32;
+  document.getElementById('prop-font-size-val').textContent = Math.round(obj.fontSize || 32);
+  document.getElementById('prop-color').value = rgbToHex(obj.fill) || '#1d1d1f';
+  document.querySelectorAll('.align-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.align === (obj.textAlign || 'left'));
+  });
+}
+
+function initUploadPanel(canvasManager) {
+  const input = document.getElementById('upload-input');
+  const zone = document.getElementById('upload-zone');
+
+  zone.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => {
+    if (input.files?.[0]) canvasManager.addImageFromFile(input.files[0]);
+    input.value = '';
+  });
+
+  zone.addEventListener('dragover', e => {
+    e.preventDefault();
+    zone.classList.add('dragover');
+  });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    const file = e.dataTransfer.files?.[0];
+    if (file?.type.startsWith('image/')) canvasManager.addImageFromFile(file);
+  });
+
+  document.getElementById('set-bg-color').addEventListener('click', () => {
+    const color = document.getElementById('bg-color-picker').value;
+    canvasManager.setBackgroundColor(color);
+  });
+  document.getElementById('bg-color-picker').addEventListener('input', e => {
+    canvasManager.setBackgroundColor(e.target.value);
+  });
+}
+
+function initLayerPanel(canvasManager) {
+  // rendered dynamically
+}
+
+function renderLayerList(canvasManager) {
+  const list = document.getElementById('layer-list');
+  const objects = [...canvasManager.getObjects()].reverse();
+  const active = canvasManager.getActiveObject();
+
+  if (!objects.length) {
+    list.innerHTML = `
+      <li class="layer-empty">
+        <p>画布暂无元素</p>
+        <p class="layer-empty-hint">从左侧「文字」添加标题/正文，或在「上传」中拖入图片</p>
+      </li>`;
+    return;
+  }
+
+  list.innerHTML = objects.map(obj => {
+    const icon = obj instanceof FabricText ? 'T' : '🖼';
+    const name = obj.layerName || (obj instanceof FabricText ? obj.text?.slice(0, 12) : '图片') || '元素';
+    const selected = obj === active ? 'selected' : '';
+    return `
+      <li class="layer-item ${selected}" data-id="${obj.id}">
+        <span class="layer-item-icon">${icon}</span>
+        <span class="layer-item-name">${escapeHtml(name)}</span>
+        <span class="layer-item-actions">
+          <button type="button" class="layer-action-btn" data-action="up" title="上移">↑</button>
+          <button type="button" class="layer-action-btn" data-action="down" title="下移">↓</button>
+          <button type="button" class="layer-action-btn" data-action="delete" title="删除">×</button>
+        </span>
+      </li>`;
+  }).join('');
+
+  list.querySelectorAll('.layer-item').forEach(item => {
+    const id = item.dataset.id;
+    const obj = canvasManager.getObjects().find(o => o.id === id);
+    if (!obj) return;
+
+    item.addEventListener('click', e => {
+      if (e.target.closest('.layer-action-btn')) return;
+      canvasManager.setActiveObject(obj);
+    });
+
+    item.querySelector('[data-action="up"]')?.addEventListener('click', e => {
+      e.stopPropagation();
+      canvasManager.moveLayer(obj, 'up');
+    });
+    item.querySelector('[data-action="down"]')?.addEventListener('click', e => {
+      e.stopPropagation();
+      canvasManager.moveLayer(obj, 'down');
+    });
+    item.querySelector('[data-action="delete"]')?.addEventListener('click', e => {
+      e.stopPropagation();
+      canvasManager.removeObject(obj);
+    });
+  });
+}
+
+function highlightLayerItem(obj) {
+  document.querySelectorAll('.layer-item').forEach(item => {
+    item.classList.toggle('selected', obj && item.dataset.id === obj.id);
+  });
+}
+
+function initFloatToolbar(canvasManager) {
+  const toolbar = document.getElementById('float-toolbar');
+
+  document.getElementById('tb-duplicate').addEventListener('click', () => canvasManager.duplicateActive());
+  document.getElementById('tb-lock').addEventListener('click', () => canvasManager.toggleLockActive());
+  document.getElementById('tb-delete').addEventListener('click', () => canvasManager.deleteActive());
+
+  canvasManager.fabric.on('after:render', () => {
+    const obj = canvasManager.getActiveObject();
+    if (!obj || obj.isBackground) {
+      toolbar.hidden = true;
+      return;
+    }
+    const bound = obj.getBoundingRect();
+    const canvasEl = canvasManager.fabric.getElement();
+    const rect = canvasEl.getBoundingClientRect();
+    const wrapper = document.getElementById('canvas-wrapper');
+    const scale = wrapper ? parseFloat(getComputedStyle(wrapper).transform?.match(/matrix\(([^)]+)\)/)?.[1]?.split(',')[0]) || 1 : 1;
+
+    const centerX = rect.left + (bound.left + bound.width / 2) * (rect.width / canvasManager.getMeta().width);
+    const topY = rect.top + bound.top * (rect.height / canvasManager.getMeta().height) - 44;
+
+    toolbar.hidden = false;
+    toolbar.style.left = `${centerX}px`;
+    toolbar.style.top = `${topY}px`;
+  });
+}
+
+function updateFloatToolbar(obj) {
+  if (!obj || obj.isBackground) {
+    document.getElementById('float-toolbar').hidden = true;
+  }
+}
+
+let currentZoom = 0.5;
+
+function initZoom(canvasManager) {
+  const slider = document.getElementById('zoom-slider');
+  const label = document.getElementById('zoom-label');
+  const wrapper = document.getElementById('canvas-wrapper');
+
+  const applyZoom = val => {
+    currentZoom = val / 100;
+    wrapper.style.transform = `scale(${currentZoom})`;
+    label.textContent = `${Math.round(val)}%`;
+    slider.value = val;
+  };
+
+  slider.addEventListener('input', () => applyZoom(+slider.value));
+  document.getElementById('zoom-out').addEventListener('click', () => applyZoom(Math.max(10, +slider.value - 10)));
+  document.getElementById('zoom-in').addEventListener('click', () => applyZoom(Math.min(200, +slider.value + 10)));
+  document.getElementById('zoom-fit').addEventListener('click', () => fitZoom(canvasManager));
+
+  window.fitZoom = () => fitZoom(canvasManager);
+}
+
+function fitZoom(canvasManager) {
+  const area = document.getElementById('canvas-area');
+  const wrapper = document.getElementById('canvas-wrapper');
+  const { width, height } = canvasManager.getMeta();
+  const pad = 80;
+  const scaleX = (area.clientWidth - pad) / width;
+  const scaleY = (area.clientHeight - pad) / height;
+  const scale = Math.min(scaleX, scaleY, 1);
+  const pct = Math.round(scale * 100);
+  currentZoom = scale;
+  wrapper.style.transform = `scale(${scale})`;
+  document.getElementById('zoom-slider').value = pct;
+  document.getElementById('zoom-label').textContent = `${pct}%`;
+}
+
+function initCanvasSize(canvasManager, history) {
+  const select = document.getElementById('canvas-size');
+  select.addEventListener('change', () => {
+    const preset = CANVAS_PRESETS[select.value];
+    if (!preset) return;
+    canvasManager.resize(preset.width, preset.height);
+    updateCanvasInfo(preset.width, preset.height);
+    history.push();
+  });
+}
+
+function syncCanvasSizeSelect(w, h) {
+  const key = `${w}x${h}`;
+  const select = document.getElementById('canvas-size');
+  if (CANVAS_PRESETS[key]) select.value = key;
+}
+
+function updateCanvasInfo(w, h) {
+  document.getElementById('canvas-info').textContent = `${w} × ${h}`;
+}
+
+export function updateHistoryButtons(history) {
+  document.getElementById('btn-undo').disabled = !history.canUndo();
+  document.getElementById('btn-redo').disabled = !history.canRedo();
+}
+
+export { updateCanvasInfo, fitZoom };
+
+function rgbToHex(color) {
+  if (!color || typeof color !== 'string') return '#1d1d1f';
+  if (color.startsWith('#')) return color;
+  return '#1d1d1f';
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}

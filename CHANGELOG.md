@@ -1,0 +1,52 @@
+# Changelog
+
+本文件记录 Canvas 图文编辑器的版本变更。规范见 [ROADMAP.md](./ROADMAP.md)。
+
+## [0.2.0] - 2026-06-23
+
+### Phase 0 — 工程基线
+
+- 首次 Git commit，分支策略 `main` + `feat/*`
+- 新增 `vercel.json`，支持 Vercel 静态部署（`npm run build` → `dist/`）
+- 文档齐全：`ROADMAP.md`、`CHANGELOG.md`、`PRD.md`
+- `portfolio.md` 补充 `demoUrl` / `githubUrl`
+
+### Phase 1 — 稳定性修复
+
+- **导出**：导出前 `discardActiveObject()`，PNG 不含选框；文件名 `{设计名}_{YYYYMMDD}.png`；背景层铺满画布
+- **自动保存**：`object:modified` / 变更后 debounce 3s 写入 `localStorage`（`canvas-editor-draft-v1`）；首次打开可恢复草稿
+- **快捷键**：补全 `⌘S` 保存、`Esc` 取消选中；编辑文字时 Delete 不删元素
+- **空状态**：图层面板引导文案；设计名为空时导出/保存使用「未命名设计」
+- README 写入快捷键表
+
+---
+
+## [0.1.0] - 2026-06
+
+### 新增
+
+- 项目脚手架：Vite + Fabric.js + Apple 风 UI
+- 单页画布：选中、拖拽、缩放、旋转、双击编辑文字
+- 左侧面板：模板 / 文字 / 上传 / 图层
+- 6 个内置纯色模板
+- 撤销/重做、复制、锁定、删除
+- 导出 PNG（2x）、保存/打开 JSON 项目
+- 画布缩放与适应窗口
+- 文档：`PRD.md`、`portfolio.md`、`README.md`、`ROADMAP.md`
+
+### 已知限制
+
+- 背景仅支持纯色，图片背景平移/缩放未实现（Phase 2）
+- 无对齐线、多选、组合（Phase 3）
+
+---
+
+## [Unreleased]
+
+按计划见 [ROADMAP.md](./ROADMAP.md)：
+
+- Phase 2：背景系统
+- Phase 3：排版体验
+- Phase 4：多页与模板 JSON 化
+- Phase 5：1.0 Beta 产品化
+- Phase 6：AI 生图（项目尾声）

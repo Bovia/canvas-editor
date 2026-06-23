@@ -1,0 +1,17 @@
+{
+  "name": "canvas-editor",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "fabric": "^6.6.1"
+  },
+  "devDependencies": {
+    "vite": "^6.3.5"
+  }
+}
