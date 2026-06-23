@@ -1,6 +1,13 @@
 import { FabricText } from 'fabric';
 import { TEMPLATES, CANVAS_PRESETS } from '../templates/index.js';
 
+function templatePreviewStyle(t) {
+  if (t.preview.startsWith('url(')) {
+    return `background:${t.preview}`;
+  }
+  return `background:${t.preview}`;
+}
+
 export function initPanels(canvasManager, history, callbacks) {
   initNavTabs();
   renderTemplateGrid(canvasManager, history);
@@ -14,6 +21,7 @@ export function initPanels(canvasManager, history, callbacks) {
   canvasManager.on('selection', obj => {
     updateTextPropsPanel(obj);
     updateFloatToolbar(obj);
+    updateBgToolbar(obj);
     highlightLayerItem(obj);
   });
 
@@ -59,7 +67,7 @@ function renderTemplateGrid(canvasManager, history) {
   const grid = document.getElementById('template-grid');
   grid.innerHTML = TEMPLATES.map(t => `
     <button type="button" class="template-card" data-id="${t.id}">
-      <div class="template-card-preview" style="background:${t.preview}">${t.name}</div>
+      <div class="template-card-preview" style="${templatePreviewStyle(t)}">${t.name}</div>
       <div class="template-card-name">${t.width}×${t.height}</div>
     </button>
   `).join('');
@@ -127,10 +135,20 @@ function updateTextPropsPanel(obj) {
 function initUploadPanel(canvasManager) {
   const input = document.getElementById('upload-input');
   const zone = document.getElementById('upload-zone');
+  const setBgBtn = document.getElementById('set-as-background');
+  const bgHint = document.getElementById('upload-bg-hint');
+
+  const markUploadReady = () => {
+    setBgBtn.disabled = false;
+    bgHint.textContent = '已上传图片，可点击「设为背景」';
+  };
 
   zone.addEventListener('click', () => input.click());
-  input.addEventListener('change', () => {
-    if (input.files?.[0]) canvasManager.addImageFromFile(input.files[0]);
+  input.addEventListener('change', async () => {
+    if (input.files?.[0]) {
+      await canvasManager.addImageFromFile(input.files[0]);
+      markUploadReady();
+    }
     input.value = '';
   });
 
@@ -139,11 +157,19 @@ function initUploadPanel(canvasManager) {
     zone.classList.add('dragover');
   });
   zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
-  zone.addEventListener('drop', e => {
+  zone.addEventListener('drop', async e => {
     e.preventDefault();
     zone.classList.remove('dragover');
     const file = e.dataTransfer.files?.[0];
-    if (file?.type.startsWith('image/')) canvasManager.addImageFromFile(file);
+    if (file?.type.startsWith('image/')) {
+      await canvasManager.addImageFromFile(file);
+      markUploadReady();
+    }
+  });
+
+  setBgBtn.addEventListener('click', async () => {
+    const ok = await canvasManager.setBackgroundFromLastUpload();
+    if (!ok) alert('请先上传一张图片');
   });
 
   document.getElementById('set-bg-color').addEventListener('click', () => {
@@ -162,9 +188,10 @@ function initLayerPanel(canvasManager) {
 function renderLayerList(canvasManager) {
   const list = document.getElementById('layer-list');
   const objects = [...canvasManager.getObjects()].reverse();
+  const bg = canvasManager.getBackgroundObject();
   const active = canvasManager.getActiveObject();
 
-  if (!objects.length) {
+  if (!objects.length && !bg) {
     list.innerHTML = `
       <li class="layer-empty">
         <p>画布暂无元素</p>
@@ -173,7 +200,7 @@ function renderLayerList(canvasManager) {
     return;
   }
 
-  list.innerHTML = objects.map(obj => {
+  let html = objects.map(obj => {
     const icon = obj instanceof FabricText ? 'T' : '🖼';
     const name = obj.layerName || (obj instanceof FabricText ? obj.text?.slice(0, 12) : '图片') || '元素';
     const selected = obj === active ? 'selected' : '';
@@ -189,7 +216,19 @@ function renderLayerList(canvasManager) {
       </li>`;
   }).join('');
 
-  list.querySelectorAll('.layer-item').forEach(item => {
+  if (bg) {
+    const bgName = bg.bgType === 'image' ? '背景（图片）' : '背景（纯色）';
+    const bgSelected = bg === active ? 'selected' : '';
+    html += `
+      <li class="layer-item layer-item-bg ${bgSelected}" data-id="${bg.id}">
+        <span class="layer-item-icon">▣</span>
+        <span class="layer-item-name">${bgName}</span>
+      </li>`;
+  }
+
+  list.innerHTML = html;
+
+  list.querySelectorAll('.layer-item:not(.layer-item-bg)').forEach(item => {
     const id = item.dataset.id;
     const obj = canvasManager.getObjects().find(o => o.id === id);
     if (!obj) return;
@@ -212,6 +251,11 @@ function renderLayerList(canvasManager) {
       canvasManager.removeObject(obj);
     });
   });
+
+  const bgItem = list.querySelector('.layer-item-bg');
+  if (bgItem && bg) {
+    bgItem.addEventListener('click', () => canvasManager.setActiveObject(bg));
+  }
 }
 
 function highlightLayerItem(obj) {
@@ -222,35 +266,61 @@ function highlightLayerItem(obj) {
 
 function initFloatToolbar(canvasManager) {
   const toolbar = document.getElementById('float-toolbar');
+  const bgToolbar = document.getElementById('bg-toolbar');
 
   document.getElementById('tb-duplicate').addEventListener('click', () => canvasManager.duplicateActive());
   document.getElementById('tb-lock').addEventListener('click', () => canvasManager.toggleLockActive());
   document.getElementById('tb-delete').addEventListener('click', () => canvasManager.deleteActive());
+  document.getElementById('tb-bg-reset').addEventListener('click', () => canvasManager.resetBackgroundPosition());
 
   canvasManager.fabric.on('after:render', () => {
     const obj = canvasManager.getActiveObject();
+    if (obj?.isBackground && obj.bgType === 'image') {
+      toolbar.hidden = true;
+      positionToolbar(bgToolbar, obj, canvasManager);
+      bgToolbar.hidden = false;
+      return;
+    }
+    bgToolbar.hidden = true;
     if (!obj || obj.isBackground) {
       toolbar.hidden = true;
       return;
     }
     const bound = obj.getBoundingRect();
-    const canvasEl = canvasManager.fabric.getElement();
-    const rect = canvasEl.getBoundingClientRect();
-    const wrapper = document.getElementById('canvas-wrapper');
-    const scale = wrapper ? parseFloat(getComputedStyle(wrapper).transform?.match(/matrix\(([^)]+)\)/)?.[1]?.split(',')[0]) || 1 : 1;
-
-    const centerX = rect.left + (bound.left + bound.width / 2) * (rect.width / canvasManager.getMeta().width);
-    const topY = rect.top + bound.top * (rect.height / canvasManager.getMeta().height) - 44;
-
+    positionToolbar(toolbar, obj, canvasManager);
     toolbar.hidden = false;
-    toolbar.style.left = `${centerX}px`;
-    toolbar.style.top = `${topY}px`;
   });
 }
 
+function positionToolbar(toolbar, obj, canvasManager) {
+  const bound = obj.getBoundingRect();
+  const canvasEl = canvasManager.fabric.getElement();
+  const rect = canvasEl.getBoundingClientRect();
+
+  const centerX = rect.left + (bound.left + bound.width / 2) * (rect.width / canvasManager.getMeta().width);
+  const topY = rect.top + bound.top * (rect.height / canvasManager.getMeta().height) - 44;
+
+  toolbar.style.left = `${centerX}px`;
+  toolbar.style.top = `${topY}px`;
+}
+
 function updateFloatToolbar(obj) {
+  const toolbar = document.getElementById('float-toolbar');
+  const bgToolbar = document.getElementById('bg-toolbar');
   if (!obj || obj.isBackground) {
-    document.getElementById('float-toolbar').hidden = true;
+    toolbar.hidden = true;
+    if (!(obj?.isBackground && obj.bgType === 'image')) {
+      bgToolbar.hidden = true;
+    }
+  }
+}
+
+function updateBgToolbar(obj) {
+  const bgToolbar = document.getElementById('bg-toolbar');
+  if (obj?.isBackground && obj.bgType === 'image') {
+    bgToolbar.hidden = false;
+  } else {
+    bgToolbar.hidden = true;
   }
 }
 

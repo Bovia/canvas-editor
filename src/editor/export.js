@@ -1,4 +1,9 @@
-import { Canvas, FabricText, FabricImage, Rect } from 'fabric';
+import { Canvas, FabricText, FabricImage } from 'fabric';
+import {
+  BG_SERIALIZE_PROPS,
+  applyBackgroundTransform,
+  createBackgroundColorRect,
+} from './background.js';
 
 /** 导出 PNG 与 JSON 项目文件 */
 
@@ -16,16 +21,16 @@ export function formatExportDate() {
 }
 
 export function buildDocumentMeta(canvasManager) {
-  const { width, height, name, backgroundColor } = canvasManager.getMeta();
+  const { width, height, name } = canvasManager.getMeta();
   return {
-    version: '0.1',
+    version: '0.2',
     meta: {
       name,
       width,
       height,
-      backgroundColor,
       createdAt: new Date().toISOString(),
     },
+    background: canvasManager.getBackgroundState(),
     canvas: canvasManager.toJSON(),
   };
 }
@@ -63,7 +68,11 @@ export async function exportPNG(canvasManager, multiplier = 2, designName) {
 
     const bg = exportCanvas.getObjects().find(o => o.isBackground);
     if (bg) {
-      bg.set({ left: 0, top: 0, width, height });
+      if (bg.bgType === 'image') {
+        applyBackgroundTransform(bg, width, height);
+      } else {
+        bg.set({ left: 0, top: 0, width, height });
+      }
       exportCanvas.sendObjectToBack(bg);
     }
 
@@ -99,11 +108,13 @@ export async function loadDocumentJSON(canvasManager, doc) {
   if (meta.name) {
     canvasManager.setName(meta.name);
   }
-  if (meta.backgroundColor) {
-    canvasManager.setBackgroundColor(meta.backgroundColor);
-  }
+
   if (doc.canvas) {
     await canvasManager.loadFromJSON(doc.canvas);
+  } else if (doc.background) {
+    await canvasManager.applyBackgroundState(doc.background);
+  } else if (meta.backgroundColor) {
+    await canvasManager.setBackgroundColor(meta.backgroundColor);
   }
 }
 
@@ -140,16 +151,7 @@ export async function createImageObject(src, opts = {}) {
 }
 
 export function createBackgroundRect(width, height, color) {
-  return new Rect({
-    left: 0,
-    top: 0,
-    width,
-    height,
-    fill: color,
-    selectable: false,
-    evented: false,
-    isBackground: true,
-    layerName: '背景',
-    id: 'bg-color',
-  });
+  return createBackgroundColorRect(width, height, color);
 }
+
+export { BG_SERIALIZE_PROPS };

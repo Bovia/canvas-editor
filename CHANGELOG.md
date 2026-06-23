@@ -2,6 +2,17 @@
 
 本文件记录 Canvas 图文编辑器的版本变更。规范见 [ROADMAP.md](./ROADMAP.md)。
 
+## [0.3.0] - 2026-06-23
+
+### Phase 2 — 背景系统
+
+- **数据模型**：`background: { type, color | imageSrc, offsetX, offsetY, scale, fit }`，背景层 `isBackground: true` 永置底
+- **交互**：上传后「设为背景」；点击空白选中背景；图片背景可拖拽/角点缩放；工具条「重置位置」
+- **模板**：规范 `background` + `meta` 字段；新增 2 个图片背景模板（`public/templates/`）
+- **存取/导出**：JSON 含 `background` 字段；撤销/重做后背景状态正确；导出 PNG 背景完整
+
+---
+
 ## [0.2.0] - 2026-06-23
 
 ### Phase 0 — 工程基线
@@ -46,7 +57,6 @@
 
 按计划见 [ROADMAP.md](./ROADMAP.md)：
 
-- Phase 2：背景系统
 - Phase 3：排版体验
 - Phase 4：多页与模板 JSON 化
 - Phase 5：1.0 Beta 产品化

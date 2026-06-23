@@ -52,12 +52,14 @@ function bindTopbar() {
   document.getElementById('btn-undo').addEventListener('click', () => {
     history.undo();
     updateHistoryButtons(history);
+    canvasManager.refreshBackgroundAfterLoad();
     renderLayersAfterHistory();
   });
 
   document.getElementById('btn-redo').addEventListener('click', () => {
     history.redo();
     updateHistoryButtons(history);
+    canvasManager.refreshBackgroundAfterLoad();
     renderLayersAfterHistory();
   });
 
@@ -123,10 +125,12 @@ function bindKeyboard() {
       e.preventDefault();
       history.undo();
       updateHistoryButtons(history);
+      canvasManager.refreshBackgroundAfterLoad();
     } else if (mod && (e.key === 'Z' || (e.key === 'z' && e.shiftKey))) {
       e.preventDefault();
       history.redo();
       updateHistoryButtons(history);
+      canvasManager.refreshBackgroundAfterLoad();
     } else if (mod && e.key === 'd') {
       e.preventDefault();
       canvasManager.duplicateActive();

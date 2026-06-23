@@ -284,6 +284,21 @@ body {
 }
 .layer-empty p { margin: 0; }
 .layer-empty-hint { margin-top: 6px !important; font-size: 11px; opacity: 0.85; }
+.layer-item-bg { opacity: 0.85; cursor: pointer; }
+.layer-item-bg .layer-item-name { font-style: italic; }
+.panel-hint {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin: 4px 0 12px;
+  line-height: 1.4;
+}
+.panel-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.bg-toolbar .tb-text {
+  font-size: 12px;
+  padding: 0 10px;
+  width: auto;
+  min-width: 72px;
+}
 .layer-action-btn {
   width: 24px; height: 24px;
   border: none; background: transparent;

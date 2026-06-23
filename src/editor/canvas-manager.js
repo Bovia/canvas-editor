@@ -1,9 +1,15 @@
 import { Canvas, FabricText } from 'fabric';
+import { createTextObject, createImageObject } from './export.js';
 import {
-  createTextObject,
-  createImageObject,
-  createBackgroundRect,
-} from './export.js';
+  BG_SERIALIZE_PROPS,
+  normalizeBackgroundState,
+  applyBackgroundTransform,
+  syncBackgroundStateFromObject,
+  configureBackgroundControls,
+  createBackgroundColorRect,
+  createBackgroundImage,
+  backgroundStateFromObject,
+} from './background.js';
 
 let uid = 0;
 function nextId() {
@@ -18,6 +24,7 @@ export class CanvasManager {
   #backgroundColor = '#f5f5f7';
   #listeners = new Set();
   #historyPaused = false;
+  #lastUploadSrc = null;
 
   init(canvasEl) {
     this.#canvas = new Canvas(canvasEl, {
@@ -28,12 +35,36 @@ export class CanvasManager {
       selection: true,
     });
 
-    this.#canvas.on('object:modified', () => this.#emit('modified'));
+    this.#canvas.on('object:modified', e => {
+      const obj = e.target;
+      if (obj?.isBackground && obj.bgType === 'image') {
+        syncBackgroundStateFromObject(obj, this.#width, this.#height);
+      }
+      this.#emit('modified');
+    });
     this.#canvas.on('object:added', () => this.#emit('changed'));
     this.#canvas.on('object:removed', () => this.#emit('changed'));
     this.#canvas.on('selection:created', e => this.#emit('selection', e.selected?.[0]));
     this.#canvas.on('selection:updated', e => this.#emit('selection', e.selected?.[0]));
     this.#canvas.on('selection:cleared', () => this.#emit('selection', null));
+
+    this.#canvas.on('mouse:down', opt => {
+      if (!opt.target) {
+        const bg = this.getBackgroundObject();
+        if (bg) {
+          this.#canvas.setActiveObject(bg);
+          this.#canvas.requestRenderAll();
+        }
+      }
+    });
+
+    this.#canvas.on('object:scaling', e => {
+      const obj = e.target;
+      if (obj?.isBackground && obj.bgType === 'image') {
+        const scale = Math.max(obj.scaleX || 1, obj.scaleY || 1);
+        obj.set({ scaleX: scale, scaleY: scale });
+      }
+    });
 
     this.#canvas.on('mouse:dblclick', opt => {
       const target = opt.target;
@@ -86,6 +117,23 @@ export class CanvasManager {
     this.#name = name;
   }
 
+  getBackgroundObject() {
+    return this.#canvas.getObjects().find(o => o.isBackground);
+  }
+
+  getBackgroundState() {
+    return backgroundStateFromObject(this.getBackgroundObject(), this.#backgroundColor);
+  }
+
+  getLastUploadSrc() {
+    return this.#lastUploadSrc;
+  }
+
+  isBackgroundImageSelected() {
+    const obj = this.getActiveObject();
+    return obj?.isBackground && obj.bgType === 'image';
+  }
+
   resize(width, height) {
     this.#width = width;
     this.#height = height;
@@ -95,16 +143,55 @@ export class CanvasManager {
     this.#emit('resize');
   }
 
-  setBackgroundColor(color) {
-    this.#backgroundColor = color;
-    this.#canvas.backgroundColor = color;
-    const bg = this.#canvas.getObjects().find(o => o.isBackground);
-    if (bg) {
-      bg.set('fill', color);
+  #removeBackgroundOnly() {
+    const bg = this.getBackgroundObject();
+    if (bg) this.#canvas.remove(bg);
+  }
+
+  async applyBackgroundState(state) {
+    const normalized = normalizeBackgroundState(state);
+    this.#removeBackgroundOnly();
+
+    if (normalized.type === 'image' && normalized.imageSrc) {
+      this.#backgroundColor = '#000000';
+      this.#canvas.backgroundColor = this.#backgroundColor;
+      const img = await createBackgroundImage(normalized.imageSrc, this.#width, this.#height, {
+        offsetX: normalized.offsetX,
+        offsetY: normalized.offsetY,
+        scale: normalized.scale,
+      });
+      this.#canvas.add(img);
     } else {
-      this.#canvas.add(createBackgroundRect(this.#width, this.#height, color));
-      this.#sendBackgroundToBack();
+      this.#backgroundColor = normalized.color;
+      this.#canvas.backgroundColor = normalized.color;
+      this.#canvas.add(createBackgroundColorRect(this.#width, this.#height, normalized.color));
     }
+
+    this.#sendBackgroundToBack();
+    this.#canvas.requestRenderAll();
+  }
+
+  async setBackgroundColor(color) {
+    await this.applyBackgroundState({ type: 'color', color });
+    this.#emit('modified');
+  }
+
+  async setBackgroundImage(imageSrc, opts = {}) {
+    await this.applyBackgroundState({
+      type: 'image',
+      imageSrc,
+      offsetX: opts.offsetX ?? 0,
+      offsetY: opts.offsetY ?? 0,
+      scale: opts.scale ?? 1,
+    });
+    this.#emit('modified');
+  }
+
+  resetBackgroundPosition() {
+    const bg = this.getBackgroundObject();
+    if (!bg || bg.bgType !== 'image') return;
+    bg.set({ bgOffsetX: 0, bgOffsetY: 0, bgScale: 1 });
+    applyBackgroundTransform(bg, this.#width, this.#height);
     this.#canvas.requestRenderAll();
     this.#emit('modified');
   }
@@ -116,14 +203,7 @@ export class CanvasManager {
     this.#height = template.height;
     this.#canvas.setDimensions({ width: template.width, height: template.height });
 
-    const bgColor = template.background?.type === 'color'
-      ? template.background.value
-      : '#f5f5f7';
-    this.#backgroundColor = bgColor;
-    this.#canvas.backgroundColor = bgColor;
-
-    const bgRect = createBackgroundRect(template.width, template.height, bgColor);
-    this.#canvas.add(bgRect);
+    await this.applyBackgroundState(template.background);
 
     for (const el of template.elements || []) {
       if (el.type === 'text') {
@@ -177,6 +257,7 @@ export class CanvasManager {
 
   async addImageFromFile(file) {
     const url = await readFileAsDataURL(file);
+    this.#lastUploadSrc = url;
     const obj = await createImageObject(url, {
       left: this.#width / 2 - 150,
       top: this.#height / 2 - 150,
@@ -187,6 +268,12 @@ export class CanvasManager {
     this.#canvas.add(obj);
     this.#canvas.setActiveObject(obj);
     this.#canvas.requestRenderAll();
+  }
+
+  async setBackgroundFromLastUpload() {
+    if (!this.#lastUploadSrc) return false;
+    await this.setBackgroundImage(this.#lastUploadSrc);
+    return true;
   }
 
   getActiveObject() {
@@ -278,27 +365,68 @@ export class CanvasManager {
   }
 
   toJSON() {
-    return this.#canvas.toJSON(['id', 'layerName', 'isBackground']);
+    return this.#canvas.toJSON(BG_SERIALIZE_PROPS);
   }
 
   async loadFromJSON(json) {
     this.pauseHistory();
     await this.#canvas.loadFromJSON(json);
+    this.#refreshBackgroundObject();
     this.#sendBackgroundToBack();
     this.#canvas.requestRenderAll();
     this.resumeHistory();
     this.#emit('changed');
   }
 
+  refreshBackgroundAfterLoad() {
+    this.#refreshBackgroundObject();
+    this.#sendBackgroundToBack();
+    this.#canvas.requestRenderAll();
+  }
+
+  #refreshBackgroundObject() {
+    const bg = this.getBackgroundObject();
+    if (!bg) return;
+
+    if (!bg.bgType) {
+      bg.set({
+        bgType: 'color',
+        bgColor: bg.fill || this.#backgroundColor,
+        bgOffsetX: 0,
+        bgOffsetY: 0,
+        bgScale: 1,
+        bgFit: 'cover',
+        isBackground: true,
+        id: bg.id || 'bg-layer',
+        layerName: '背景',
+      });
+    }
+
+    configureBackgroundControls(bg);
+
+    if (bg.bgType === 'image') {
+      applyBackgroundTransform(bg, this.#width, this.#height);
+      this.#backgroundColor = '#000000';
+      this.#canvas.backgroundColor = this.#backgroundColor;
+    } else {
+      this.#backgroundColor = bg.bgColor || bg.fill || this.#backgroundColor;
+      this.#canvas.backgroundColor = this.#backgroundColor;
+      bg.set({ width: this.#width, height: this.#height, left: 0, top: 0 });
+    }
+  }
+
   #syncBackground() {
-    const bg = this.#canvas.getObjects().find(o => o.isBackground);
-    if (bg) {
+    const bg = this.getBackgroundObject();
+    if (!bg) return;
+    if (bg.bgType === 'image') {
+      applyBackgroundTransform(bg, this.#width, this.#height);
+    } else {
       bg.set({ width: this.#width, height: this.#height });
     }
   }
 
   #sendBackgroundToBack() {
-    const bg = this.#canvas.getObjects().find(o => o.isBackground);
+    const bg = this.getBackgroundObject();
     if (bg) this.#canvas.sendObjectToBack(bg);
   }
 }
@@ -311,3 +439,5 @@ function readFileAsDataURL(file) {
     reader.readAsDataURL(file);
   });
 }
+
+export { BG_SERIALIZE_PROPS };
