@@ -1,9 +1,6 @@
 import { Canvas, FabricText, FabricImage } from 'fabric';
-import {
-  BG_SERIALIZE_PROPS,
-  applyBackgroundTransform,
-  createBackgroundColorRect,
-} from './background.js';
+import { applyBackgroundTransform, createBackgroundColorRect } from './background.js';
+import { normalizeFontFamily } from '../constants/fonts.js';
 
 /** 导出 PNG 与 JSON 项目文件 */
 
@@ -125,7 +122,7 @@ export function createTextObject(opts) {
     fontSize: opts.fontSize ?? 32,
     fontWeight: opts.fontWeight ?? 400,
     fill: opts.fill ?? '#1d1d1f',
-    fontFamily: opts.fontFamily ?? 'PingFang SC, -apple-system, sans-serif',
+    fontFamily: normalizeFontFamily(opts.fontFamily),
     originX: opts.originX ?? 'left',
     originY: opts.originY ?? 'top',
     textAlign: opts.textAlign ?? 'left',
@@ -153,5 +150,3 @@ export async function createImageObject(src, opts = {}) {
 export function createBackgroundRect(width, height, color) {
   return createBackgroundColorRect(width, height, color);
 }
-
-export { BG_SERIALIZE_PROPS };

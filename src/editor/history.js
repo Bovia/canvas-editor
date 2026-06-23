@@ -1,6 +1,6 @@
 /** 撤销 / 重做栈 */
 
-import { BG_SERIALIZE_PROPS } from './background.js';
+import { CANVAS_SERIALIZE_PROPS } from '../constants/serialize.js';
 
 const MAX_HISTORY = 40;
 
@@ -20,7 +20,7 @@ export class HistoryManager {
 
   push() {
     if (!this.#canvas) return;
-    const json = JSON.stringify(this.#canvas.toJSON(BG_SERIALIZE_PROPS));
+    const json = JSON.stringify(this.#canvas.toJSON(CANVAS_SERIALIZE_PROPS));
     if (this.#index >= 0 && this.#stack[this.#index] === json) return;
 
     this.#stack = this.#stack.slice(0, this.#index + 1);

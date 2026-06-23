@@ -131,6 +131,12 @@ function bindKeyboard() {
       history.redo();
       updateHistoryButtons(history);
       canvasManager.refreshBackgroundAfterLoad();
+    } else if (mod && e.key === 'g' && !e.shiftKey) {
+      e.preventDefault();
+      canvasManager.groupSelection();
+    } else if (mod && e.key === 'g' && e.shiftKey) {
+      e.preventDefault();
+      canvasManager.ungroupSelection();
     } else if (mod && e.key === 'd') {
       e.preventDefault();
       canvasManager.duplicateActive();

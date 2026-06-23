@@ -33,6 +33,8 @@ npm run preview
 | `⌘/Ctrl + Z` | 撤销 |
 | `⌘/Ctrl + Shift + Z` | 重做 |
 | `⌘/Ctrl + D` | 复制选中元素 |
+| `⌘/Ctrl + G` | 组合 |
+| `⌘/Ctrl + Shift + G` | 解组 |
 | `Delete / Backspace` | 删除（编辑文字时不触发） |
 | `⌘/Ctrl + S` | 保存 JSON 项目 |
 | `Esc` | 取消选中 |

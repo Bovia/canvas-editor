@@ -1,7 +1,6 @@
-import { Canvas, FabricText } from 'fabric';
+import { Canvas, FabricText, Group, ActiveSelection } from 'fabric';
 import { createTextObject, createImageObject } from './export.js';
 import {
-  BG_SERIALIZE_PROPS,
   normalizeBackgroundState,
   applyBackgroundTransform,
   syncBackgroundStateFromObject,
@@ -10,6 +9,8 @@ import {
   createBackgroundImage,
   backgroundStateFromObject,
 } from './background.js';
+import { CANVAS_SERIALIZE_PROPS } from '../constants/serialize.js';
+import { initAlignGuides } from './align-guides.js';
 
 let uid = 0;
 function nextId() {
@@ -25,6 +26,7 @@ export class CanvasManager {
   #listeners = new Set();
   #historyPaused = false;
   #lastUploadSrc = null;
+  #emptyClickStart = null;
 
   init(canvasEl) {
     this.#canvas = new Canvas(canvasEl, {
@@ -33,7 +35,10 @@ export class CanvasManager {
       backgroundColor: this.#backgroundColor,
       preserveObjectStacking: true,
       selection: true,
+      selectionKey: ['metaKey', 'ctrlKey'],
     });
+
+    initAlignGuides(this);
 
     this.#canvas.on('object:modified', e => {
       const obj = e.target;
@@ -50,12 +55,23 @@ export class CanvasManager {
 
     this.#canvas.on('mouse:down', opt => {
       if (!opt.target) {
-        const bg = this.getBackgroundObject();
-        if (bg) {
-          this.#canvas.setActiveObject(bg);
-          this.#canvas.requestRenderAll();
+        this.#emptyClickStart = { x: opt.scenePoint.x, y: opt.scenePoint.y };
+      }
+    });
+
+    this.#canvas.on('mouse:up', opt => {
+      if (!opt.target && this.#emptyClickStart) {
+        const dx = Math.abs(opt.scenePoint.x - this.#emptyClickStart.x);
+        const dy = Math.abs(opt.scenePoint.y - this.#emptyClickStart.y);
+        if (dx < 4 && dy < 4) {
+          const bg = this.getBackgroundObject();
+          if (bg) {
+            this.#canvas.setActiveObject(bg);
+            this.#canvas.requestRenderAll();
+          }
         }
       }
+      this.#emptyClickStart = null;
     });
 
     this.#canvas.on('object:scaling', e => {
@@ -129,9 +145,92 @@ export class CanvasManager {
     return this.#lastUploadSrc;
   }
 
+  isActiveSelection() {
+    const obj = this.getActiveObject();
+    return obj?.type === 'activeselection';
+  }
+
+  isUserGroupSelected() {
+    const obj = this.getActiveObject();
+    return obj?.type === 'group';
+  }
+
+  canGroup() {
+    const active = this.getActiveObject();
+    if (!active || active.type !== 'activeselection') return false;
+    return active.getObjects().filter(o => !o.isBackground).length >= 2;
+  }
+
+  canUngroup() {
+    return this.isUserGroupSelected();
+  }
+
   isBackgroundImageSelected() {
     const obj = this.getActiveObject();
     return obj?.isBackground && obj.bgType === 'image';
+  }
+
+  groupSelection() {
+    const active = this.getActiveObject();
+    if (!active || active.type !== 'activeselection') return false;
+
+    const objects = active.getObjects().filter(o => !o.isBackground);
+    if (objects.length < 2) return false;
+
+    objects.forEach(obj => active.remove(obj));
+    this.#canvas.remove(active);
+
+    const group = new Group(objects, {
+      id: nextId(),
+      layerName: '组合',
+      subTargetCheck: true,
+    });
+    this.#canvas.add(group);
+    this.#canvas.setActiveObject(group);
+    this.#canvas.requestRenderAll();
+    this.#emit('changed');
+    this.#emit('modified');
+    return true;
+  }
+
+  ungroupSelection() {
+    const group = this.getActiveObject();
+    if (!group || group.type !== 'group') return false;
+
+    const objects = [...group.getObjects()];
+    this.#canvas.discardActiveObject();
+    this.#canvas.remove(group);
+
+    for (const obj of objects) {
+      group.exitGroup(obj, false);
+      obj._set('parent', undefined);
+      obj._set('group', undefined);
+      obj._set('canvas', this.#canvas);
+      this.#canvas.add(obj);
+      obj.setCoords();
+    }
+
+    if (objects.length > 1) {
+      const selection = new ActiveSelection(objects, { canvas: this.#canvas });
+      this.#canvas.setActiveObject(selection);
+    } else if (objects.length === 1) {
+      this.#canvas.setActiveObject(objects[0]);
+    }
+
+    this.#canvas.requestRenderAll();
+    this.#emit('changed');
+    this.#emit('modified');
+    return true;
+  }
+
+  renameObject(obj, name) {
+    if (!obj || obj.isBackground) return;
+    const trimmed = (name || '').trim();
+    if (!trimmed) return;
+    obj.set('layerName', trimmed);
+    this.#canvas.requestRenderAll();
+    this.#emit('modified');
+    this.#emit('changed');
   }
 
   resize(width, height) {
@@ -296,10 +395,18 @@ export class CanvasManager {
 
   deleteActive() {
     const obj = this.#canvas.getActiveObject();
-    if (obj && !obj.isBackground) {
+    if (!obj || obj.isBackground) return;
+
+    if (obj.type === 'activeselection') {
+      obj.getObjects().slice().forEach(o => {
+        if (!o.isBackground) this.#canvas.remove(o);
+      });
+      this.#canvas.discardActiveObject();
+    } else {
       this.#canvas.remove(obj);
-      this.#canvas.requestRenderAll();
     }
+    this.#canvas.requestRenderAll();
+    this.#emit('changed');
   }
 
   duplicateActive() {
@@ -357,15 +464,29 @@ export class CanvasManager {
   }
 
   updateTextProps(props) {
-    const obj = this.getActiveObject();
-    if (!(obj instanceof FabricText)) return;
+    const obj = this.getEditableTextObject();
+    if (!obj) return;
     obj.set(props);
     this.#canvas.requestRenderAll();
     this.#emit('modified');
   }
 
+  getEditableTextObject() {
+    const active = this.getActiveObject();
+    if (active instanceof FabricText && !active.isBackground) return active;
+    if (active?.type === 'activeselection' && active.size() === 1) {
+      const single = active.getObjects()[0];
+      if (single instanceof FabricText) return single;
+    }
+    if (active?.type === 'group' && active.size() === 1) {
+      const single = active.getObjects()[0];
+      if (single instanceof FabricText) return single;
+    }
+    return null;
+  }
+
   toJSON() {
-    return this.#canvas.toJSON(BG_SERIALIZE_PROPS);
+    return this.#canvas.toJSON(CANVAS_SERIALIZE_PROPS);
   }
 
   async loadFromJSON(json) {
@@ -440,4 +561,4 @@ function readFileAsDataURL(file) {
   });
 }
 
-export { BG_SERIALIZE_PROPS };
+export { CANVAS_SERIALIZE_PROPS };

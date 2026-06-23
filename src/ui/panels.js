@@ -1,5 +1,6 @@
 import { FabricText } from 'fabric';
 import { TEMPLATES, CANVAS_PRESETS } from '../templates/index.js';
+import { FONT_WHITELIST, FONT_WEIGHTS, normalizeFontFamily } from '../constants/fonts.js';
 
 function templatePreviewStyle(t) {
   if (t.preview.startsWith('url(')) {
@@ -19,8 +20,8 @@ export function initPanels(canvasManager, history, callbacks) {
   initCanvasSize(canvasManager, history);
 
   canvasManager.on('selection', obj => {
-    updateTextPropsPanel(obj);
-    updateFloatToolbar(obj);
+    updateTextPropsPanel(canvasManager);
+    updateFloatToolbar(canvasManager, obj);
     updateBgToolbar(obj);
     highlightLayerItem(obj);
   });
@@ -37,7 +38,7 @@ export function initPanels(canvasManager, history, callbacks) {
       history.push();
     }
     const obj = canvasManager.getActiveObject();
-    updateTextPropsPanel(obj);
+    updateTextPropsPanel(canvasManager);
   });
 
   canvasManager.on('resize', () => {
@@ -95,9 +96,21 @@ function initTextPanel(canvasManager) {
     canvasManager.addBody();
   });
 
+  const fontWeightSelect = document.getElementById('prop-font-weight');
+  fontWeightSelect.innerHTML = FONT_WEIGHTS.map(
+    w => `<option value="${w.value}">${w.label} (${w.value})</option>`,
+  ).join('');
+
+  const fontFamilySelect = document.getElementById('prop-font-family');
+  fontFamilySelect.innerHTML = FONT_WHITELIST.map(
+    f => `<option value="${f.value}">${f.label}</option>`,
+  ).join('');
+
   const fontSize = document.getElementById('prop-font-size');
   const fontSizeVal = document.getElementById('prop-font-size-val');
   const color = document.getElementById('prop-color');
+  const lineHeight = document.getElementById('prop-line-height');
+  const lineHeightVal = document.getElementById('prop-line-height-val');
   const alignBtns = document.querySelectorAll('.align-btn');
 
   fontSize.addEventListener('input', () => {
@@ -109,6 +122,19 @@ function initTextPanel(canvasManager) {
     canvasManager.updateTextProps({ fill: color.value });
   });
 
+  lineHeight.addEventListener('input', () => {
+    lineHeightVal.textContent = (+lineHeight.value).toFixed(1);
+    canvasManager.updateTextProps({ lineHeight: +lineHeight.value });
+  });
+
+  fontWeightSelect.addEventListener('change', () => {
+    canvasManager.updateTextProps({ fontWeight: +fontWeightSelect.value });
+  });
+
+  fontFamilySelect.addEventListener('change', () => {
+    canvasManager.updateTextProps({ fontFamily: fontFamilySelect.value });
+  });
+
   alignBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       alignBtns.forEach(b => b.classList.toggle('active', b === btn));
@@ -117,9 +143,10 @@ function initTextPanel(canvasManager) {
   });
 }
 
-function updateTextPropsPanel(obj) {
+function updateTextPropsPanel(canvasManager) {
   const section = document.getElementById('text-props');
-  if (!(obj instanceof FabricText)) {
+  const obj = canvasManager.getEditableTextObject();
+  if (!obj) {
     section.hidden = true;
     return;
   }
@@ -127,6 +154,10 @@ function updateTextPropsPanel(obj) {
   document.getElementById('prop-font-size').value = obj.fontSize || 32;
   document.getElementById('prop-font-size-val').textContent = Math.round(obj.fontSize || 32);
   document.getElementById('prop-color').value = rgbToHex(obj.fill) || '#1d1d1f';
+  document.getElementById('prop-line-height').value = obj.lineHeight || 1.2;
+  document.getElementById('prop-line-height-val').textContent = (+ (obj.lineHeight || 1.2)).toFixed(1);
+  document.getElementById('prop-font-weight').value = String(obj.fontWeight || 400);
+  document.getElementById('prop-font-family').value = normalizeFontFamily(obj.fontFamily);
   document.querySelectorAll('.align-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.align === (obj.textAlign || 'left'));
   });
@@ -201,13 +232,15 @@ function renderLayerList(canvasManager) {
   }
 
   let html = objects.map(obj => {
-    const icon = obj instanceof FabricText ? 'T' : '🖼';
-    const name = obj.layerName || (obj instanceof FabricText ? obj.text?.slice(0, 12) : '图片') || '元素';
-    const selected = obj === active ? 'selected' : '';
+    const isGroup = obj.type === 'group';
+    const icon = isGroup ? '▦' : (obj instanceof FabricText ? 'T' : '🖼');
+    const name = obj.layerName || (obj instanceof FabricText ? obj.text?.slice(0, 12) : isGroup ? '组合' : '图片') || '元素';
+    const selected = obj === active || (active?.type === 'activeselection' && active.contains?.(obj)) ? 'selected' : '';
+    const lockIcon = obj.lockMovementX ? '<span class="layer-lock" title="已锁定">🔒</span>' : '';
     return `
       <li class="layer-item ${selected}" data-id="${obj.id}">
         <span class="layer-item-icon">${icon}</span>
-        <span class="layer-item-name">${escapeHtml(name)}</span>
+        <span class="layer-item-name">${lockIcon}${escapeHtml(name)}</span>
         <span class="layer-item-actions">
           <button type="button" class="layer-action-btn" data-action="up" title="上移">↑</button>
           <button type="button" class="layer-action-btn" data-action="down" title="下移">↓</button>
@@ -238,6 +271,11 @@ function renderLayerList(canvasManager) {
       canvasManager.setActiveObject(obj);
     });
 
+    item.querySelector('.layer-item-name')?.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      startLayerRename(item, obj, canvasManager);
+    });
+
     item.querySelector('[data-action="up"]')?.addEventListener('click', e => {
       e.stopPropagation();
       canvasManager.moveLayer(obj, 'up');
@@ -260,7 +298,42 @@ function renderLayerList(canvasManager) {
 
 function highlightLayerItem(obj) {
   document.querySelectorAll('.layer-item').forEach(item => {
-    item.classList.toggle('selected', obj && item.dataset.id === obj.id);
+    let selected = obj && item.dataset.id === obj.id;
+    if (!selected && obj?.type === 'activeselection') {
+      selected = obj.getObjects().some(o => o.id === item.dataset.id);
+    }
+    item.classList.toggle('selected', selected);
+  });
+}
+
+function startLayerRename(item, obj, canvasManager) {
+  const nameEl = item.querySelector('.layer-item-name');
+  if (!nameEl || nameEl.querySelector('input')) return;
+
+  const current = obj.layerName || '';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'layer-rename-input';
+  input.value = current;
+  nameEl.textContent = '';
+  nameEl.appendChild(input);
+  input.focus();
+  input.select();
+
+  const commit = () => {
+    canvasManager.renameObject(obj, input.value);
+    renderLayerList(canvasManager);
+  };
+
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      input.blur();
+    } else if (e.key === 'Escape') {
+      e.stopPropagation();
+      renderLayerList(canvasManager);
+    }
   });
 }
 
@@ -268,6 +341,8 @@ function initFloatToolbar(canvasManager) {
   const toolbar = document.getElementById('float-toolbar');
   const bgToolbar = document.getElementById('bg-toolbar');
 
+  document.getElementById('tb-group').addEventListener('click', () => canvasManager.groupSelection());
+  document.getElementById('tb-ungroup').addEventListener('click', () => canvasManager.ungroupSelection());
   document.getElementById('tb-duplicate').addEventListener('click', () => canvasManager.duplicateActive());
   document.getElementById('tb-lock').addEventListener('click', () => canvasManager.toggleLockActive());
   document.getElementById('tb-delete').addEventListener('click', () => canvasManager.deleteActive());
@@ -286,7 +361,7 @@ function initFloatToolbar(canvasManager) {
       toolbar.hidden = true;
       return;
     }
-    const bound = obj.getBoundingRect();
+    updateFloatToolbar(canvasManager, obj);
     positionToolbar(toolbar, obj, canvasManager);
     toolbar.hidden = false;
   });
@@ -304,15 +379,22 @@ function positionToolbar(toolbar, obj, canvasManager) {
   toolbar.style.top = `${topY}px`;
 }
 
-function updateFloatToolbar(obj) {
+function updateFloatToolbar(canvasManager, obj) {
   const toolbar = document.getElementById('float-toolbar');
   const bgToolbar = document.getElementById('bg-toolbar');
+  const groupBtn = document.getElementById('tb-group');
+  const ungroupBtn = document.getElementById('tb-ungroup');
+
   if (!obj || obj.isBackground) {
     toolbar.hidden = true;
     if (!(obj?.isBackground && obj.bgType === 'image')) {
       bgToolbar.hidden = true;
     }
+    return;
   }
+
+  groupBtn.hidden = !canvasManager.canGroup();
+  ungroupBtn.hidden = !canvasManager.canUngroup();
 }
 
 function updateBgToolbar(obj) {
