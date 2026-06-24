@@ -2,6 +2,10 @@
 
 import { showConfirm } from './confirm.js';
 import { toastWarning } from './toast.js';
+import { renderPagePreviewDataUrl } from '../editor/page-thumbnail.js';
+
+const thumbCache = new Map();
+let thumbTimer = null;
 
 function pagePreviewStyle(background) {
   if (!background) return 'background:#f5f5f7';
@@ -25,55 +29,69 @@ export function initPageStrip(documentManager, history, callbacks = {}) {
     const pages = documentManager.getPages();
     const active = documentManager.getActivePageIndex();
 
-    list.innerHTML = pages.map(p => `
-      <div class="page-thumb ${p.index === active ? 'active' : ''}" data-index="${p.index}" title="${escapeHtml(p.title)}">
-        <div class="page-thumb-preview" style="${pagePreviewStyle(p.background)}"></div>
-        <span class="page-thumb-label">${escapeHtml(p.title)}</span>
-        <div class="page-thumb-sort">
-          <button type="button" class="page-sort-btn" data-dir="left" title="左移">‹</button>
-          <button type="button" class="page-sort-btn" data-dir="right" title="右移">›</button>
+    list.innerHTML = pages.map(p => {
+      const cached = thumbCache.get(p.id);
+      const previewInner = cached
+        ? `<img class="page-thumb-img" src="${cached}" alt="" />`
+        : `<div class="page-thumb-fallback" style="${pagePreviewStyle(p.background)}"></div>`;
+      return `
+      <div class="page-thumb ${p.index === active ? 'active' : ''}" data-index="${p.index}" data-page-id="${p.id}" title="${escapeHtml(p.title)}">
+        <div class="page-thumb-preview">
+          ${previewInner}
+          <span class="page-thumb-label">${escapeHtml(p.title)}</span>
         </div>
-      </div>
-    `).join('');
+        <div class="page-thumb-sort">
+          <button type="button" class="page-sort-btn" data-dir="left" title="左移" ${p.index === 0 ? 'disabled' : ''}>‹</button>
+          <button type="button" class="page-sort-btn" data-dir="right" title="右移" ${p.index === pages.length - 1 ? 'disabled' : ''}>›</button>
+        </div>
+      </div>`;
+    }).join('');
 
     pageInfo.textContent = `第 ${active + 1} 页 / 共 ${pages.length} 页`;
+    bindThumbEvents(render);
+  };
 
+  function bindThumbEvents(rerender) {
     list.querySelectorAll('.page-thumb').forEach(thumb => {
       const index = +thumb.dataset.index;
 
       thumb.addEventListener('click', e => {
         if (e.target.closest('.page-sort-btn')) return;
         documentManager.switchPage(index, { onLoaded: reinitHistory });
-        render();
+        rerender();
       });
 
       thumb.querySelector('[data-dir="left"]')?.addEventListener('click', async e => {
         e.stopPropagation();
         if (index > 0) {
           await documentManager.movePage(index, index - 1);
-          render();
+          scheduleThumbnailRefresh(documentManager, rerender);
+          rerender();
         }
       });
 
       thumb.querySelector('[data-dir="right"]')?.addEventListener('click', async e => {
         e.stopPropagation();
-        if (index < pages.length - 1) {
+        if (index < documentManager.getPageCount() - 1) {
           await documentManager.movePage(index, index + 1);
-          render();
+          scheduleThumbnailRefresh(documentManager, rerender);
+          rerender();
         }
       });
     });
-  };
+  }
 
   document.getElementById('page-add').addEventListener('click', async () => {
     await documentManager.addPage();
     reinitHistory();
+    scheduleThumbnailRefresh(documentManager, render);
     render();
   });
 
   document.getElementById('page-duplicate').addEventListener('click', async () => {
     await documentManager.duplicatePage();
     reinitHistory();
+    scheduleThumbnailRefresh(documentManager, render);
     render();
   });
 
@@ -86,18 +104,46 @@ export function initPageStrip(documentManager, history, callbacks = {}) {
     if (!ok) return;
     await documentManager.deletePage();
     reinitHistory();
+    scheduleThumbnailRefresh(documentManager, render);
     render();
   });
 
-  documentManager.on('pageschange', render);
+  documentManager.on('pageschange', () => {
+    scheduleThumbnailRefresh(documentManager, render);
+    render();
+  });
   documentManager.on('pagechange', () => {
     render();
     reinitHistory();
   });
 
-  render();
+  const canvasManager = documentManager.canvasManager;
+  canvasManager.on('modified', () => scheduleThumbnailRefresh(documentManager, render));
+  canvasManager.on('changed', () => scheduleThumbnailRefresh(documentManager, render));
 
-  return { render };
+  render();
+  scheduleThumbnailRefresh(documentManager, render);
+
+  return { render, refreshThumbnails: () => scheduleThumbnailRefresh(documentManager, render, true) };
+}
+
+function scheduleThumbnailRefresh(documentManager, render, immediate = false) {
+  clearTimeout(thumbTimer);
+  const run = async () => {
+    try {
+      const doc = await documentManager.buildDocument();
+      const { width, height } = doc.meta;
+      await Promise.all(
+        doc.pages.map(async page => {
+          const url = await renderPagePreviewDataUrl(page, width, height);
+          thumbCache.set(page.id, url);
+        }),
+      );
+      render();
+    } catch { /* ignore render errors */ }
+  };
+  if (immediate) run();
+  else thumbTimer = setTimeout(run, 600);
 }
 
 function escapeHtml(s) {

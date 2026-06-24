@@ -22,9 +22,22 @@ const history = new HistoryManager();
 let draftTimer = null;
 let editorReady = false;
 
+/** 浏览器刷新进入时不保留草稿，避免开发/误刷新反复弹出恢复提示 */
+function discardDraftOnReload() {
+  const nav = performance.getEntriesByType('navigation')[0];
+  if (nav?.type === 'reload') {
+    clearDraft();
+  }
+}
+
+function isEditorActive() {
+  return editorReady && document.getElementById('welcome-screen')?.classList.contains('hidden');
+}
+
 async function boot() {
   initToast();
   initConfirm();
+  discardDraftOnReload();
 
   const canvasEl = document.getElementById('fabric-canvas');
   canvasManager.init(canvasEl);
@@ -279,12 +292,13 @@ function setupAutoSave() {
 }
 
 function scheduleDraftSave() {
+  if (!isEditorActive()) return;
   clearTimeout(draftTimer);
   draftTimer = setTimeout(async () => {
+    if (!isEditorActive()) return;
     const doc = await documentManager.buildDocument();
     doc.meta.name = getDesignName();
     saveDraft(doc);
-    recordRecent(doc);
   }, DRAFT_DEBOUNCE_MS);
 }
 
@@ -295,6 +309,8 @@ function saveDraft(doc) {
 }
 
 function clearDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = null;
   try {
     localStorage.removeItem(DRAFT_KEY);
   } catch { /* ignore */ }

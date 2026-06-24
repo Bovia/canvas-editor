@@ -1,4 +1,4 @@
-import { Canvas, Group, ActiveSelection } from 'fabric';
+import { Canvas, Group, ActiveSelection, IText } from 'fabric';
 import { createTextObject, createImageObject, isTextObject } from './export.js';
 import {
   normalizeBackgroundState,
@@ -11,10 +11,48 @@ import {
 } from './background.js';
 import { CANVAS_SERIALIZE_PROPS } from '../constants/serialize.js';
 import { initAlignGuides } from './align-guides.js';
+import {
+  TEXT_PLACEHOLDER,
+  applyPlaceholderState,
+  getContrastTextColor,
+  isEmptyOrPlaceholder,
+  prepareTextForEditing,
+} from '../constants/text.js';
 
 let uid = 0;
 function nextId() {
   return `el-${++uid}`;
+}
+
+/** Fabric 隐藏 textarea 挂载点（避免 append 到 body 引发页面滚动/底部白块） */
+function ensureTextareaHost() {
+  const host = document.getElementById('fabric-textarea-host');
+  if (host) {
+    IText.ownDefaults.hiddenTextareaContainer = host;
+  }
+}
+
+function clampFabricTextarea() {
+  const ta = document.querySelector('textarea[data-fabric="textarea"]');
+  if (!ta) return;
+  Object.assign(ta.style, {
+    position: 'fixed',
+    left: '0',
+    top: '0',
+    width: '1px',
+    height: '1px',
+    padding: '0',
+    margin: '0',
+    opacity: '0',
+    border: 'none',
+    overflow: 'hidden',
+    zIndex: '-1',
+  });
+  try {
+    ta.focus({ preventScroll: true });
+  } catch {
+    ta.focus();
+  }
 }
 
 export class CanvasManager {
@@ -29,6 +67,8 @@ export class CanvasManager {
   #emptyClickStart = null;
 
   init(canvasEl) {
+    ensureTextareaHost();
+
     this.#canvas = new Canvas(canvasEl, {
       width: this.#width,
       height: this.#height,
@@ -85,13 +125,24 @@ export class CanvasManager {
     this.#canvas.on('mouse:dblclick', opt => {
       const target = opt.target;
       if (isTextObject(target) && typeof target.enterEditing === 'function') {
+        prepareTextForEditing(target, this.getDefaultTextColor());
         target.enterEditing();
-        target.selectAll();
+        if (!isEmptyOrPlaceholder(target.text)) target.selectAll();
       }
     });
 
     this.#canvas.on('text:changed', () => this.#emit('modified'));
-    this.#canvas.on('editing:exited', () => {
+    this.#canvas.on('text:editing:entered', () => {
+      this.#canvas.calcOffset();
+      requestAnimationFrame(() => clampFabricTextarea());
+    });
+    this.#canvas.on('editing:exited', e => {
+      const target = e.target;
+      if (isTextObject(target) && isEmptyOrPlaceholder(target.text)) {
+        applyPlaceholderState(target, target._savedFill || this.getDefaultTextColor());
+        target.setCoords();
+      }
+      window.scrollTo(0, 0);
       this.#emit('modified');
       this.#emit('changed');
     });
@@ -128,6 +179,10 @@ export class CanvasManager {
     return this.#canvas;
   }
 
+  recalcOffset() {
+    this.#canvas?.calcOffset();
+  }
+
   getMeta() {
     return {
       width: this.#width,
@@ -143,6 +198,12 @@ export class CanvasManager {
 
   getBackgroundObject() {
     return this.#canvas.getObjects().find(o => o.isBackground);
+  }
+
+  getDefaultTextColor() {
+    const bg = this.getBackgroundObject();
+    const color = bg?.bgColor || bg?.fill || this.#backgroundColor || '#f5f5f7';
+    return getContrastTextColor(typeof color === 'string' ? color : '#f5f5f7');
   }
 
   getBackgroundState() {
@@ -343,17 +404,19 @@ export class CanvasManager {
   }
 
   addHeading() {
+    const fill = this.getDefaultTextColor();
     const obj = createTextObject({
       text: '标题文字',
       left: this.#width / 2,
       top: this.#height * 0.15,
       fontSize: 56,
       fontWeight: 700,
-      fill: '#1d1d1f',
+      fill,
       originX: 'center',
       textAlign: 'center',
       layerName: '标题',
       id: nextId(),
+      _savedFill: fill,
     });
     this.#canvas.add(obj);
     this.#canvas.setActiveObject(obj);
@@ -365,18 +428,20 @@ export class CanvasManager {
   }
 
   addBody() {
+    const fill = this.getDefaultTextColor();
     const obj = createTextObject({
       text: '正文内容，双击编辑',
       left: this.#width / 2,
       top: this.#height * 0.4,
       fontSize: 24,
       fontWeight: 400,
-      fill: '#1d1d1f',
+      fill,
       originX: 'center',
       textAlign: 'center',
       lineHeight: 1.5,
       layerName: '正文',
       id: nextId(),
+      _savedFill: fill,
     });
     this.#canvas.add(obj);
     this.#canvas.setActiveObject(obj);

@@ -1,6 +1,7 @@
 import { Canvas, IText, FabricImage } from 'fabric';
 import { applyBackgroundTransform, createBackgroundColorRect } from './background.js';
 import { normalizeFontFamily } from '../constants/fonts.js';
+import { TEXT_PLACEHOLDER } from '../constants/text.js';
 
 /** 导出 PNG 与 JSON 项目文件 */
 
@@ -62,6 +63,10 @@ export async function exportPNG(canvasManager, multiplier = 2, designName, pageI
       exportCanvas.sendObjectToBack(bg);
     }
 
+    for (const obj of exportCanvas.getObjects()) {
+      if (obj.isPlaceholder) obj.set({ visible: false });
+    }
+
     exportCanvas.renderAll();
 
     const dataUrl = exportCanvas.toDataURL({
@@ -113,10 +118,11 @@ export function isTextObject(obj) {
 }
 
 export function createTextObject(opts) {
-  return new IText(opts.text || '文字', {
+  const fontSize = opts.fontSize ?? 32;
+  const text = new IText(opts.text || TEXT_PLACEHOLDER, {
     left: opts.left ?? 100,
     top: opts.top ?? 100,
-    fontSize: opts.fontSize ?? 32,
+    fontSize,
     fontWeight: opts.fontWeight ?? 400,
     fill: opts.fill ?? '#1d1d1f',
     fontFamily: normalizeFontFamily(opts.fontFamily),
@@ -125,9 +131,14 @@ export function createTextObject(opts) {
     textAlign: opts.textAlign ?? 'left',
     lineHeight: opts.lineHeight ?? 1.2,
     editable: true,
+    minWidth: Math.max(80, fontSize * 2),
     id: opts.id ?? crypto.randomUUID(),
     layerName: opts.layerName ?? opts.text ?? '文字',
+    isPlaceholder: opts.isPlaceholder ?? false,
+    _savedFill: opts._savedFill,
   });
+  text.setControlsVisibility?.({ mtr: false });
+  return text;
 }
 
 export async function createImageObject(src, opts = {}) {

@@ -30,7 +30,7 @@ export function initAiPanel(canvasManager) {
     }
 
     if (!aiAvailable) {
-      toastError(aiOffline ? '无法连接 AI 服务，请检查网络' : 'AI 服务未配置，请在 Vercel 设置 OPENAI_API_KEY');
+      toastError(aiOffline ? '无法连接 AI 服务，请检查网络' : 'AI 服务未配置');
       return;
     }
 
@@ -67,17 +67,28 @@ async function refreshAiStatus(statusEl, generateBtn, ...inputs) {
   aiOffline = status.offline === true;
 
   if (aiAvailable) {
-    statusEl.textContent = 'AI 生图已就绪';
-    statusEl.className = 'ai-status ai-status-ok';
+    if (status.mock) {
+      statusEl.textContent = '演示模式：返回占位渐变图（非真实 AI）';
+      statusEl.className = 'ai-status ai-status-warn';
+    } else if (status.provider === 'openai') {
+      statusEl.textContent = 'AI 生图已就绪（DALL·E 3）';
+      statusEl.className = 'ai-status ai-status-ok';
+    } else if (status.provider === 'pollinations') {
+      statusEl.textContent = 'AI 生图已就绪（免费 · Pollinations）';
+      statusEl.className = 'ai-status ai-status-ok';
+    } else {
+      statusEl.textContent = status.label ? `AI 生图已就绪（${status.label}）` : 'AI 生图已就绪';
+      statusEl.className = 'ai-status ai-status-ok';
+    }
     generateBtn.disabled = false;
     inputs.forEach(el => { el.disabled = false; });
   } else if (aiOffline) {
-    statusEl.textContent = '无法连接 AI 服务（本地开发请部署到 Vercel 或使用 vercel dev）';
+    statusEl.textContent = '无法连接 AI 服务，请检查网络后刷新';
     statusEl.className = 'ai-status ai-status-warn';
     generateBtn.disabled = true;
     inputs.forEach(el => { el.disabled = true; });
   } else {
-    statusEl.textContent = 'AI 未配置：请在 Vercel 环境变量设置 OPENAI_API_KEY';
+    statusEl.textContent = 'AI 服务未启用（可配置 OPENAI_API_KEY 或启用 Pollinations）';
     statusEl.className = 'ai-status ai-status-warn';
     generateBtn.disabled = true;
     inputs.forEach(el => { el.disabled = true; });

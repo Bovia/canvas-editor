@@ -29,8 +29,8 @@ export function initPanels(documentManager, history, callbacks) {
   canvasManager.on('selection', obj => {
     updateTextPropsPanel(canvasManager);
     updateFloatToolbar(canvasManager, obj);
-    updateBgToolbar(obj);
     highlightLayerItem(obj);
+    refreshFloatToolbars(canvasManager);
   });
 
   canvasManager.on('changed', () => {
@@ -162,7 +162,7 @@ function updateTextPropsPanel(canvasManager) {
   section.hidden = false;
   document.getElementById('prop-font-size').value = obj.fontSize || 32;
   document.getElementById('prop-font-size-val').textContent = Math.round(obj.fontSize || 32);
-  document.getElementById('prop-color').value = rgbToHex(obj.fill) || '#1d1d1f';
+  document.getElementById('prop-color').value = rgbToHex(obj.isPlaceholder ? obj._savedFill : obj.fill) || '#1d1d1f';
   document.getElementById('prop-line-height').value = obj.lineHeight || 1.2;
   document.getElementById('prop-line-height-val').textContent = (+ (obj.lineHeight || 1.2)).toFixed(1);
   document.getElementById('prop-font-weight').value = String(obj.fontWeight || 400);
@@ -346,9 +346,40 @@ function startLayerRename(item, obj, canvasManager) {
   });
 }
 
-function initFloatToolbar(canvasManager) {
+function hideAllFloatToolbars() {
+  document.getElementById('float-toolbar').hidden = true;
+  document.getElementById('bg-toolbar').hidden = true;
+}
+
+/** 根据当前选中态决定是否展示浮动工具条（无选中 → 不展示） */
+function refreshFloatToolbars(canvasManager) {
+  hideAllFloatToolbars();
+
+  if (canvasManager.isTextEditing()) return;
+
+  const obj = canvasManager.getActiveObject();
+  if (!obj) return;
+
   const toolbar = document.getElementById('float-toolbar');
   const bgToolbar = document.getElementById('bg-toolbar');
+
+  // 纯色背景选中：视为无操作对象，不展示工具条
+  if (obj.isBackground) {
+    if (obj.bgType !== 'image') return;
+    if (positionToolbar(bgToolbar, obj, canvasManager)) {
+      bgToolbar.hidden = false;
+    }
+    return;
+  }
+
+  updateFloatToolbar(canvasManager, obj);
+  if (positionToolbar(toolbar, obj, canvasManager)) {
+    toolbar.hidden = false;
+  }
+}
+
+function initFloatToolbar(canvasManager) {
+  const canvas = canvasManager.fabric;
 
   document.getElementById('tb-group').addEventListener('click', () => canvasManager.groupSelection());
   document.getElementById('tb-ungroup').addEventListener('click', () => canvasManager.ungroupSelection());
@@ -357,35 +388,81 @@ function initFloatToolbar(canvasManager) {
   document.getElementById('tb-delete').addEventListener('click', () => canvasManager.deleteActive());
   document.getElementById('tb-bg-reset').addEventListener('click', () => canvasManager.resetBackgroundPosition());
 
-  canvasManager.fabric.on('after:render', () => {
-    const obj = canvasManager.getActiveObject();
-    if (obj?.isBackground && obj.bgType === 'image') {
-      toolbar.hidden = true;
-      positionToolbar(bgToolbar, obj, canvasManager);
-      bgToolbar.hidden = false;
-      return;
+  const onTransform = e => {
+    if (e.target === canvasManager.getActiveObject()) {
+      refreshFloatToolbars(canvasManager);
     }
-    bgToolbar.hidden = true;
-    if (!obj || obj.isBackground) {
-      toolbar.hidden = true;
-      return;
-    }
-    updateFloatToolbar(canvasManager, obj);
-    positionToolbar(toolbar, obj, canvasManager);
-    toolbar.hidden = false;
+  };
+
+  canvas.on('selection:created', () => refreshFloatToolbars(canvasManager));
+  canvas.on('selection:updated', () => refreshFloatToolbars(canvasManager));
+  canvas.on('selection:cleared', () => hideAllFloatToolbars());
+  canvas.on('object:moving', onTransform);
+  canvas.on('object:scaling', onTransform);
+  canvas.on('object:rotating', onTransform);
+  canvas.on('text:editing:entered', () => hideAllFloatToolbars());
+  canvas.on('editing:exited', () => refreshFloatToolbars(canvasManager));
+
+  document.getElementById('canvas-scroll')?.addEventListener('scroll', () => {
+    refreshFloatToolbars(canvasManager);
   });
 }
 
+/** 计算工具条位置，成功返回 true，失败返回 false（不展示） */
 function positionToolbar(toolbar, obj, canvasManager) {
-  const bound = obj.getBoundingRect();
-  const canvasEl = canvasManager.fabric.getElement();
-  const rect = canvasEl.getBoundingClientRect();
+  const area = document.getElementById('canvas-area');
+  const wrapper = document.getElementById('canvas-wrapper');
+  if (!area || !wrapper || !obj) return false;
 
-  const centerX = rect.left + (bound.left + bound.width / 2) * (rect.width / canvasManager.getMeta().width);
-  const topY = rect.top + bound.top * (rect.height / canvasManager.getMeta().height) - 44;
+  const areaRect = area.getBoundingClientRect();
+  const wrapperRect = wrapper.getBoundingClientRect();
+  const { width, height } = canvasManager.getMeta();
+
+  if (wrapperRect.width < 40 || wrapperRect.height < 40) return false;
+
+  const bound = obj.getBoundingRect();
+  if (!bound.width || bound.width < 1) return false;
+
+  const scaleX = wrapperRect.width / width;
+  const scaleY = wrapperRect.height / height;
+  const centerX = wrapperRect.left - areaRect.left + (bound.left + bound.width / 2) * scaleX;
+  const topY = wrapperRect.top - areaRect.top + bound.top * scaleY - 44;
+
+  if (
+    centerX < 8 ||
+    centerX > areaRect.width - 8 ||
+    topY < -24 ||
+    topY > areaRect.height - 8
+  ) {
+    return false;
+  }
 
   toolbar.style.left = `${centerX}px`;
-  toolbar.style.top = `${topY}px`;
+  toolbar.style.top = `${Math.max(8, topY)}px`;
+  return true;
+}
+
+function applyCanvasZoom(scale, canvasManager) {
+  const area = document.getElementById('canvas-scroll');
+  const wrapper = document.getElementById('canvas-wrapper');
+  const { width, height } = canvasManager.getMeta();
+  const pct = Math.round(scale * 100);
+
+  currentZoom = scale;
+  wrapper.style.width = `${width}px`;
+  wrapper.style.height = `${height}px`;
+  wrapper.style.transform = `scale(${scale})`;
+  wrapper.style.transformOrigin = 'top left';
+
+  const scaledW = width * scale;
+  const scaledH = height * scale;
+  wrapper.style.marginLeft = `${Math.max(0, (area.clientWidth - scaledW) / 2)}px`;
+  wrapper.style.marginTop = `${Math.max(0, (area.clientHeight - scaledH) / 2)}px`;
+
+  document.getElementById('zoom-slider').value = pct;
+  document.getElementById('zoom-label').textContent = `${pct}%`;
+  canvasManager.recalcOffset();
+  refreshFloatToolbars(canvasManager);
 }
 
 function updateFloatToolbar(canvasManager, obj) {
@@ -406,26 +483,13 @@ function updateFloatToolbar(canvasManager, obj) {
   ungroupBtn.hidden = !canvasManager.canUngroup();
 }
 
-function updateBgToolbar(obj) {
-  const bgToolbar = document.getElementById('bg-toolbar');
-  if (obj?.isBackground && obj.bgType === 'image') {
-    bgToolbar.hidden = false;
-  } else {
-    bgToolbar.hidden = true;
-  }
-}
-
 let currentZoom = 0.5;
 
 function initZoom(canvasManager) {
   const slider = document.getElementById('zoom-slider');
-  const label = document.getElementById('zoom-label');
-  const wrapper = document.getElementById('canvas-wrapper');
 
   const applyZoom = val => {
-    currentZoom = val / 100;
-    wrapper.style.transform = `scale(${currentZoom})`;
-    label.textContent = `${Math.round(val)}%`;
+    applyCanvasZoom(val / 100, canvasManager);
     slider.value = val;
   };
 
@@ -439,17 +503,12 @@ function initZoom(canvasManager) {
 
 function fitZoom(canvasManager) {
   const area = document.getElementById('canvas-scroll');
-  const wrapper = document.getElementById('canvas-wrapper');
   const { width, height } = canvasManager.getMeta();
   const pad = 80;
   const scaleX = (area.clientWidth - pad) / width;
   const scaleY = (area.clientHeight - pad) / height;
   const scale = Math.min(scaleX, scaleY, 1);
-  const pct = Math.round(scale * 100);
-  currentZoom = scale;
-  wrapper.style.transform = `scale(${scale})`;
-  document.getElementById('zoom-slider').value = pct;
-  document.getElementById('zoom-label').textContent = `${pct}%`;
+  applyCanvasZoom(scale, canvasManager);
 }
 
 function initCanvasSize(documentManager, history) {
