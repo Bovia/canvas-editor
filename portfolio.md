@@ -1,6 +1,7 @@
 ---
 title: Canvas 图文编辑器
 description: 类 Canva 的 Web 端可视化图文编辑工具，支持多页模板、拖拽排版、AI 生图与高清导出
+published: true
 tags:
   - JavaScript
   - Fabric.js
